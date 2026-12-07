@@ -450,3 +450,8 @@ details ul { padding-left: 20px; }
 .exam-bar { display: grid; grid-template-columns: 190px 1fr 50px; gap: 10px; align-items: center; text-align: left; margin: 8px 0; }
 @media (max-width: 560px) { .exam-bar { grid-template-columns: 1fr 50px; } .exam-bar .bar { grid-column: 1 / -1; grid-row: 2; } }
 .opt .ocz[hidden] { display: none; }
+
+/* Úrovně v lekcích */
+.level-title { display: flex; align-items: center; gap: .6rem; margin: 2rem 0 .2rem; font-size: 1.35rem; }
+.level-title:first-of-type { margin-top: 1rem; }
+.level-title .lvl { font-size: .85rem; }

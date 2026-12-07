@@ -30,9 +30,10 @@ const TROLL = `<svg viewBox="0 0 120 130" aria-label="Trolli">
 
 /* ---------- Slovíčka ---------- */
 const PHRASE_TOPICS = new Set(['kafe', 'butikk', 'vei', 'prat', 'lege', 'telefon', 'kontor', 'folelser2', 'dagen']);
+TOPICS.forEach(t => { if (t.phrases) PHRASE_TOPICS.add(t.id); });
 const ALL = [];
 TOPICS.forEach(t => t.words.forEach((w, i) => ALL.push({
-  id: t.id + ':' + i, topic: t.id, no: w[0], cz: w[1], pron: w[2] || '', spoken: w[3] || '', note: w[4] || ''
+  id: t.id + ':' + i, topic: t.id, no: w[0], cz: w[1], pron: w[2] || '', spoken: w[3] || '', note: w[4] || '', plx: w[5] || ''
 })));
 const topicById = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 const isSentence = w => PHRASE_TOPICS.has(w.topic) || /[.?!…]$/.test(w.no);
@@ -48,7 +49,7 @@ function pluralOf(no) {
   if (n.endsWith('er') && art !== 'et') return [n + 'e', n + 'ne'];
   return [n + 'er', n + 'ene'];
 }
-ALL.forEach(w => { w.pl = pluralOf(w.no); });
+ALL.forEach(w => { w.pl = w.plx === '-' ? null : w.plx ? w.plx.split(',') : pluralOf(w.no); });
 
 /* ---------- Stav (localStorage) ---------- */
 const KEY = 'laer-norsk-v1';
@@ -387,7 +388,7 @@ function renderHome() {
       <small>✨ SLOVO DNE</small>
       <div class="row" style="margin:6px 0"><button class="play" data-say="${esc(wod.no)}">🔊</button><span class="no">${esc(wod.no)}</span></div>
       <div><b>${esc(wod.cz)}</b></div>
-      <div class="meta"><span class="pron">🗣️ [${esc(wod.pron)}]</span>${wod.spoken ? `<span class="spoken" data-say="${esc(wod.spoken)}">💬 hovorově: <b>${esc(wod.spoken)}</b></span>` : ''}</div>
+      <div class="meta">${wod.pron ? `<span class="pron">🗣️ [${esc(wod.pron)}]</span>` : ''}${wod.spoken ? `<span class="spoken" data-say="${esc(wod.spoken)}">💬 hovorově: <b>${esc(wod.spoken)}</b></span>` : ''}</div>
       ${wod.note ? `<div class="note">💡 ${esc(wod.note)}</div>` : ''}
     </div>
     <div class="card actions">
@@ -425,11 +426,19 @@ function renderTopics() {
   };
   app.innerHTML = `
     <div class="page-head"><div class="emoji">📚</div><div><h1>Lekce</h1><p class="muted">Klikni na téma, poslechni si slovíčka a pak je procvič.</p></div></div>
-    <h3 class="section-title">Slovíčka</h3>
-    <div class="grid">${TOPICS.filter(t => !PHRASE_TOPICS.has(t.id)).map(card).join('')}</div>
-    <h3 class="section-title">Fráze do situací</h3>
-    <div class="grid">${TOPICS.filter(t => PHRASE_TOPICS.has(t.id)).map(card).join('')}</div>`;
+    ${TOPIC_LEVELS.map(([lv, title, desc]) => {
+      const ts = TOPICS.filter(t => (t.level || 'A') === lv);
+      const words = ts.filter(t => !PHRASE_TOPICS.has(t.id)), phr = ts.filter(t => PHRASE_TOPICS.has(t.id));
+      return `<h2 class="level-title"><span class="lvl">${lv === 'A' ? 'A1–A2' : lv}</span> ${title}</h2><p class="muted">${desc}</p>
+        <h3 class="section-title">Slovíčka</h3><div class="grid">${words.map(card).join('')}</div>
+        ${phr.length ? `<h3 class="section-title">Fráze do situací</h3><div class="grid">${phr.map(card).join('')}</div>` : ''}`;
+    }).join('')}`;
 }
+const TOPIC_LEVELS = [
+  ['A', 'Základy', 'Každodenní slovíčka a fráze pro začátek.'],
+  ['B1', 'Mírně pokročilí', 'Práce, úřady, bydlení, názory: abys zvládla běžný život v Norsku.'],
+  ['B2', 'Pokročilí', 'Abstraktní témata, debata, idiomy a plynulá konverzace.']
+];
 
 function wordRow(w, showTopic) {
   const box = boxOf(w.id);
@@ -555,7 +564,7 @@ function renderFlash(topic) {
       return showResult({ score: done, total: 0, xp, again, extra: `<p>Prošla jsi ${total} kartiček. Ty, které neumíš, ti připomenu brzy znovu.</p>` });
     }
     const w = queue[0]; flipped = false; flipEl.classList.remove('flipped');
-    const noSide = `<button class="play big" data-say="${esc(w.no)}">🔊</button><div class="big">${esc(w.no)}</div><div class="pron">[${esc(w.pron)}]</div>`;
+    const noSide = `<button class="play big" data-say="${esc(w.no)}">🔊</button><div class="big">${esc(w.no)}</div>${w.pron ? `<div class="pron">[${esc(w.pron)}]</div>` : ''}`;
     const czSide = `<div class="big">${esc(w.cz)}</div>`;
     const extra = `${w.spoken ? `<div class="spoken" data-say="${esc(w.spoken)}">💬 hovorově: <b>${esc(w.spoken)}</b></div>` : ''}${w.pl ? `<div class="pl">📚 ${esc(w.pl[0])} · ${esc(w.pl[1])}</div>` : ''}${w.note ? `<div class="note">💡 ${esc(w.note)}</div>` : ''}`;
     if (S.cardDir === 'no') {
