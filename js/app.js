@@ -151,8 +151,11 @@ const ACH = [
   { id: 'transl20', icon: '✍️', name: 'Překladatelka', desc: 'Přelož správně 20 vět', test: () => (S.flags.transl || 0) >= 20 },
   { id: 'gram', icon: '📐', name: 'Gramatička', desc: 'Gramatické cvičení 10/10', test: () => S.flags.gramPerfect },
   { id: 'hf100', icon: '🎧', name: 'Ucho na cestách', desc: 'Poslech bez rukou: 100 slov', test: () => (S.flags.hf || 0) >= 100 },
-  { id: 'exam', icon: '📝', name: 'Zkouška nanečisto', desc: 'Zkouška A2 na 60 % a víc', test: () => (S.exams || []).some(x => x.p >= 60) },
-  { id: 'exam80', icon: '🏅', name: 'Připravená na A2', desc: 'Zkouška A2 na 80 % a víc', test: () => (S.exams || []).some(x => x.p >= 80) }
+  { id: 'exam', icon: '📝', name: 'Zkouška nanečisto', desc: 'Zkouška A2 na 60 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A2' && x.p >= 60) },
+  { id: 'exam80', icon: '🏅', name: 'Připravená na A2', desc: 'Zkouška A2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A2' && x.p >= 80) },
+  { id: 'examA1', icon: '🌱', name: 'Úroveň A1', desc: 'Závěrečný test A1 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A1' && x.p >= 80) },
+  { id: 'examB1', icon: '🥈', name: 'Úroveň B1', desc: 'Závěrečný test B1 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B1' && x.p >= 80) },
+  { id: 'examB2', icon: '🥇', name: 'Úroveň B2', desc: 'Závěrečný test B2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B2' && x.p >= 80) }
 ];
 function checkAch() {
   ACH.forEach(a => {
@@ -401,7 +404,7 @@ function renderHome() {
       <a class="btn" href="#cteni">📖 Čtení – pověsti a texty ze života</a>
       <a class="btn" href="#rozhovory">💬 Rozhovory – mluvíš ty</a>
       <a class="btn" href="#poslech">🎧 Poslech bez rukou – do sluchátek</a>
-      <a class="btn" href="#zkouska">📝 Zkouška nanečisto A2</a>
+      <a class="btn" href="#zkouska">🎓 Závěrečné testy A1–B2</a>
       ${mistakeWords().length ? `<a class="btn" href="#chyby">❌ Sešit chyb (${mistakeWords().length} k opravě)</a>` : ''}
       <a class="btn" href="#slang">💬 Jak mluví Norové doopravdy</a>
     </div>
@@ -429,7 +432,9 @@ function renderTopics() {
     ${TOPIC_LEVELS.map(([lv, title, desc]) => {
       const ts = TOPICS.filter(t => (t.level || 'A') === lv);
       const words = ts.filter(t => !PHRASE_TOPICS.has(t.id)), phr = ts.filter(t => PHRASE_TOPICS.has(t.id));
+      const ex = lv === 'A' ? ['A1', 'A2'] : [lv];
       return `<h2 class="level-title"><span class="lvl">${lv === 'A' ? 'A1–A2' : lv}</span> ${title}</h2><p class="muted">${desc}</p>
+        <div class="row">${ex.map(l => `<a class="btn small" href="#zkouska/${l}">🎓 Závěrečný test ${l}</a>`).join('')}</div>
         <h3 class="section-title">Slovíčka</h3><div class="grid">${words.map(card).join('')}</div>
         ${phr.length ? `<h3 class="section-title">Fráze do situací</h3><div class="grid">${phr.map(card).join('')}</div>` : ''}`;
     }).join('')}`;
@@ -505,7 +510,7 @@ const EXTRA = [
   ['rozhovory', '💬', 'Rozhovory', 'Mluvíš ty: vyber odpověď a rozhovor pokračuje.'],
   ['preklad', '✍️', 'Překlad vět', 'Přelož celou větu do norštiny.'],
   ['gram', '📐', 'Gramatika', 'Předložky, přídavná jména, zájmena.'],
-  ['zkouska', '📝', 'Zkouška nanečisto A2', 'Čtení, poslech, gramatika a psaní jako u zkoušky.']
+  ['zkouska', '🎓', 'Závěrečné testy A1–B2', 'Čtení, poslech, gramatika, psaní a mluvení jako u zkoušky Norskprøven.']
 ];
 function renderPractice() {
   const nm = mistakeWords().length;
@@ -1216,11 +1221,13 @@ function renderDialogs() {
   app.innerHTML = `
     <div class="page-head"><div class="emoji">🎭</div><div><h1>Dialogy</h1><p class="muted">Skutečné rozhovory z každodenního života. Poslechni si je, přečti a odpověz na otázky.</p></div></div>
     <a class="card topic-card row" href="#rozhovory" style="margin-bottom:14px"><span class="emoji">💬</span><div><h3 style="margin:0">Rozhovory: teď mluvíš ty</h3><small class="muted">V kavárně, u lékaře, na nádraží… Vybíráš odpovědi a rozhovor pokračuje podle tebe.</small></div></a>
-    <div class="grid2" style="margin-top:0">${DIALOGS.map(d => `
+    ${[['', 'Základy (A1–A2)', DIALOGS.filter(d => !d.level)], ['b', 'Pokročilí (B1–B2)', DIALOGS.filter(d => d.level)]].map(([k, title, list]) => `
+    <h3 class="section-title">${title}</h3>
+    <div class="grid2" style="margin-top:0">${list.map(d => `
       <a class="card topic-card" href="#dialog/${d.id}"><div class="row"><span class="emoji">${d.icon}</span><div>
         <h3 style="margin:0">${esc(d.title)}</h3><div class="no-name">${esc(d.no)}</div></div></div>
         <p class="muted" style="margin:8px 0 0">${esc(d.setting)}</p>
-        <small>Týden ${d.week} · ${d.lines.length} replik${S.dialogs[d.id] != null ? ` · ✓ ${S.dialogs[d.id]}/${d.questions.length}` : ''}</small></a>`).join('')}</div>`;
+        <small>${d.level ? `<span class="lvl">${d.level}</span>` : `Týden ${d.week}`} · ${d.lines.length} replik${S.dialogs[d.id] != null ? ` · ✓ ${S.dialogs[d.id]}/${d.questions.length}` : ''}</small></a>`).join('')}</div>`).join('')}`;
 }
 function renderDialog(id) {
   const d = DIALOGS.find(x => x.id === id);
@@ -1381,7 +1388,10 @@ function renderReading() {
     <h3 class="section-title">🧌 Pověsti a pohádky</h3>
     <div class="grid2" style="margin-top:0">${TEXTS.filter(t => t.kind === 'legend').map(card).join('')}</div>
     <h3 class="section-title">☕ Ze života</h3>
-    <div class="grid2" style="margin-top:0">${TEXTS.filter(t => t.kind === 'life').map(card).join('')}</div>`;
+    <div class="grid2" style="margin-top:0">${TEXTS.filter(t => t.kind === 'life').map(card).join('')}</div>
+    <h3 class="section-title">📰 Pokročilejší texty (B1–B2)</h3>
+    <p class="muted" style="margin-top:-6px">Články, komentáře a e-maily, jaké potkáš v norských novinách i v práci.</p>
+    <div class="grid2" style="margin-top:0">${TEXTS.filter(t => t.kind === 'adv').map(card).join('')}</div>`;
 }
 function renderText(id) {
   const t = TEXTS.find(x => x.id === id);
@@ -1873,51 +1883,98 @@ function renderGram(mode) {
     onEnd: (s, t) => { if (s === t) { S.flags.gramPerfect = true; checkAch(); } } });
 }
 
-/* ---------- Zkouška nanečisto A2 ---------- */
-function renderExam(arg) {
-  if (arg !== 'start') {
-    const hist = (S.exams || []).slice(-5).reverse();
+/* ---------- Závěrečné testy A1–B2 ---------- */
+const EXAM_LEVELS = ['A1', 'A2', 'B1', 'B2'];
+function examLv(x) { return x.lv || 'A2'; }
+function examWordPool(lv) {
+  if (lv === 'A1') { const ids = new Set(PLAN.slice(0, 6).flatMap(w => w[1])); return ALL.filter(w => ids.has(w.topic) && !isSentence(w)); }
+  if (lv === 'A2') return ALL.filter(w => !topicById[w.topic]?.level && w.topic !== 'moje' && !isSentence(w));
+  return ALL.filter(w => topicById[w.topic]?.level === lv && !PHRASE_TOPICS.has(w.topic));
+}
+function genGap(g) {
+  return { q: gapHTML(g[0]), answer: g[1], options: shuffle(g.slice(1, 5)), explain: g[5], full: g[0].replace('___', g[1]) };
+}
+function genIdiom(lv) {
+  const pool = ALL.filter(w => topicById[w.topic]?.level === lv && PHRASE_TOPICS.has(w.topic));
+  const w = pool[rnd(0, pool.length - 1)];
+  const wrong = shuffle(pool.filter(x => x.cz !== w.cz)).slice(0, 3).map(x => x.cz);
+  return { q: `Co znamená: <i>${esc(w.no)}</i>`, answer: w.cz, options: shuffle([w.cz, ...wrong]), explain: w.note };
+}
+function renderExam(lvArg, mode) {
+  const lv = lvArg === 'start' ? 'A2' : lvArg;
+  const E = LEVEL_EXAMS[lv];
+  if (!E) {
+    const best = l => Math.max(-1, ...(S.exams || []).filter(x => examLv(x) === l).map(x => x.p));
     app.innerHTML = `${back()}
-      <div class="page-head"><div class="emoji">📝</div><div><h1>Zkouška nanečisto A2</h1><p class="muted">Cvičný test podle oficiální zkoušky Norskprøve: čtení, poslech, slovíčka a gramatika, psaní. Výsledek je jen orientační.</p></div></div>
+      <div class="page-head"><div class="emoji">🎓</div><div><h1>Závěrečné testy</h1><p class="muted">Na konci každé úrovně si ověř, jestli ji máš opravdu zvládnutou.</p></div></div>
+      <div class="card info"><h3 style="margin-top:0">Jak vypadá oficiální zkouška</h3>
+        <p style="margin:0">Testy kopírují stavbu oficiální zkoušky <b>Norskprøven A1–B2</b>, kterou pořádá norské ministerstvo školství (HK-dir).
+        Ta má čtyři části: <b>čtení</b>, <b>poslech</b>, <b>psaní</b> a <b>ústní část</b>, kterou skládáš ve dvojici s dalším uchazečem.
+        U skutečné zkoušky se nepropadá: dostaneš úroveň, kterou jsi zvládla. V poslechu se nahrávky do B1 pouštějí dvakrát, na B2 jen jednou, a tak to funguje i tady.</p>
+        <p class="muted" style="margin:8px 0 0"><small>Pro práci a trvalý pobyt se obvykle chce A2–B1, pro občanství ústní B1, pro studium na univerzitě B2. Aktuální podmínky vždy ověř na udi.no nebo hkdir.no.</small></p></div>
+      <div class="grid2">${EXAM_LEVELS.map(l => { const b = best(l); return `
+        <a class="card topic-card" href="#zkouska/${l}"><div class="row"><span class="lvl" style="font-size:1rem">${l}</span><h3 style="margin:0">${LEVEL_EXAMS[l].name}</h3></div>
+          <p class="muted" style="margin:8px 0 4px">${LEVEL_EXAMS[l].time} minut · psaní ${LEVEL_EXAMS[l].writeLen}</p>
+          <small>${b < 0 ? 'Zatím nesplněno' : b >= 80 ? `✅ Splněno (${b} %)` : `Nejlepší výsledek ${b} %`}</small></a>`; }).join('')}</div>`;
+    return;
+  }
+  if (mode !== 'start') {
+    const hist = (S.exams || []).filter(x => examLv(x) === lv).slice(-5).reverse();
+    app.innerHTML = `${back('#zkouska', 'Závěrečné testy')}
+      <div class="page-head"><div class="emoji">📝</div><div><h1>${E.name}</h1><p class="muted">Cvičný test podle stavby oficiální zkoušky Norskprøven. Výsledek je jen orientační.</p></div></div>
       <div class="card info"><h3 style="margin-top:0">Jak to probíhá</h3><ol style="margin:0;padding-left:18px">
-        <li><b>Čtení</b>: 2 krátké texty, 6 otázek</li>
-        <li><b>Poslech</b>: 3 nahrávky, 6 otázek (pustit si je můžeš kolikrát chceš)</li>
-        <li><b>Slovíčka a gramatika</b>: 12 otázek</li>
-        <li><b>Psaní</b>: krátká zpráva. Tu si zhodnotíš sama podle vzoru.</li></ol>
-        <p style="margin:10px 0 0">Odpovědi se vyhodnotí až na konci, jako u skutečné zkoušky. Počítej asi s 20 minutami.</p>
-        <a class="btn primary" href="#zkouska/start" style="margin-top:12px">📝 Začít zkoušku</a></div>
+        <li><b>Čtení</b>: 2 texty, 6 otázek</li>
+        <li><b>Poslech</b>: 3 nahrávky, 6 otázek. Každou si pustíš ${E.plays === 1 ? '<b>jen jednou</b>, jako na B2 u skutečné zkoušky' : 'nejvýš dvakrát, jako u skutečné zkoušky'}.</li>
+        <li><b>Slovíčka a gramatika</b>: ${E.words + E.gaps + E.prep + E.adj + E.pron + E.idioms} otázek</li>
+        <li><b>Psaní</b>: ${E.writeLen}. Zhodnotíš si ho sama podle vzoru.</li>
+        <li><b>Ústní část</b>: odpověz nahlas a pak si poslechni vzor.</li></ol>
+        <p style="margin:10px 0 0">Odpovědi se vyhodnotí až na konci. Počítej asi s ${E.time} minutami. 80 % a víc znamená, že máš úroveň ${lv} zvládnutou.</p>
+        <a class="btn primary" href="#zkouska/${lv}/start" style="margin-top:12px">📝 Začít test</a></div>
       ${hist.length ? `<h3 class="section-title">Tvoje výsledky</h3><div class="card">${hist.map(h => `<div class="row" style="justify-content:space-between"><span>${new Date(h.d).toLocaleDateString('cs')}</span><b style="color:${h.p >= 80 ? 'var(--green)' : h.p >= 60 ? 'var(--gold)' : '#ff9aa8'}">${h.p} %</b></div>`).join('')}</div>` : ''}`;
     return;
   }
   const qs = [];
-  const block = (sec, q) => { const i = qs.push({ sec, ...q }) - 1; return i; };
-  const reads = sample(EXAM_READ, 2), listens = sample(EXAM_LISTEN, 3), write = EXAM_WRITE[rnd(0, EXAM_WRITE.length - 1)];
-  const mcq = (sec, q) => ({ q: esc(q[0]), answer: q[1], options: shuffle(q.slice(1)) });
+  const block = (sec, q) => qs.push({ sec, ...q }) - 1;
+  const reads = sample(E.read, 2), listens = sample(E.listen, 3), write = E.write[rnd(0, E.write.length - 1)], speakT = E.speak[rnd(0, E.speak.length - 1)];
+  const mcq = q => ({ q: esc(q[0]), answer: q[1], options: shuffle(q.slice(1)) });
   const qHTML = i => { const q = qs[i]; return `<div class="card qblock" data-i="${i}"><b>${i + 1}. ${q.q}</b>${q.hint ? ` <span class="muted">${esc(q.hint)}</span>` : ''}
     <div class="options">${q.options.map(o => `<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="qexp"></div></div>`; };
-  let html = `${back('#zkouska', 'Zkouška')}<div class="page-head"><div class="emoji">📝</div><div><h1>Zkouška nanečisto A2</h1><p class="muted">Odpověz na všechno a dole klikni na Vyhodnotit.</p></div></div>`;
+  let html = `${back('#zkouska/' + lv, E.name)}<div class="page-head"><div class="emoji">📝</div><div><h1>${E.name}</h1><p class="muted">Odpověz na všechno a dole klikni na Vyhodnotit.</p></div></div>`;
   html += `<h3 class="section-title">1 · Čtení</h3>`;
-  reads.forEach(t => { html += `<div class="card exam-text"><h3 style="margin-top:0">${esc(t.title)}</h3><p style="margin:0">${esc(t.text)}</p></div>`; t.q.forEach(q => { html += qHTML(block('read', mcq('read', q))); }); });
-  html += `<h3 class="section-title">2 · Poslech</h3>`;
+  reads.forEach(t => { html += `<div class="card exam-text"><h3 style="margin-top:0">${esc(t.title)}</h3><p style="margin:0">${esc(t.text)}</p></div>`; t.q.forEach(q => { html += qHTML(block('read', mcq(q))); }); });
+  html += `<h3 class="section-title">2 · Poslech</h3><p class="muted"><small>${E.plays === 1 ? 'Na úrovni B2 zazní každá nahrávka jen jednou. Nejdřív si přečti otázky, pak pusť nahrávku.' : 'Každou nahrávku si můžeš pustit dvakrát. Přečti si nejdřív otázky.'}</small></p>`;
   listens.forEach((t, k) => {
-    html += `<div class="card row"><b>Nahrávka ${k + 1}</b><button class="btn small" data-say="${esc(t.text)}">🔊 Přehrát</button><button class="btn small" data-say="${esc(t.text)}" data-rate="0.65">🐢 Pomalu</button>
+    html += `<div class="card row"><b>Nahrávka ${k + 1}</b><button class="btn small" data-lsay="${k}">🔊 Přehrát (${E.plays}×)</button>${E.slow ? `<label class="muted"><input type="checkbox" class="lslow"> 🐢 pomalu</label>` : ''}
       <div class="transcript" hidden>📄 ${esc(t.text)}</div></div>`;
-    t.q.forEach(q => { html += qHTML(block('listen', mcq('listen', q))); });
+    t.q.forEach(q => { html += qHTML(block('listen', mcq(q))); });
   });
   html += `<h3 class="section-title">3 · Slovíčka a gramatika</h3>`;
-  const words = sample(ALL.filter(w => !isSentence(w) && w.topic !== 'moje'), 4);
-  words.forEach(w => { html += qHTML(block('gram', { q: `Jak se norsky řekne „${esc(w.cz)}“?`, answer: w.no, options: shuffle([w.no, ...distractors(w, 'no')]) })); });
-  [...sample(PREP_Q, 3).map(genPrep), ...Array.from({ length: 3 }, genAdj), ...sample(PRON_Q, 2).map(genPron)]
+  sample(examWordPool(lv), E.words).forEach(w => { html += qHTML(block('gram', { q: `Jak se norsky řekne „${esc(w.cz)}“?`, answer: w.no, options: shuffle([w.no, ...distractors(w, 'no')]) })); });
+  [...sample(E.gap, E.gaps).map(genGap), ...sample(PREP_Q, E.prep).map(genPrep), ...Array.from({ length: E.adj }, genAdj),
+   ...sample(PRON_Q, E.pron).map(genPron), ...Array.from({ length: E.idioms }, () => genIdiom(lv))]
     .forEach(g => { html += qHTML(block('gram', g)); });
   html += `<h3 class="section-title">4 · Psaní</h3>
-    <div class="card"><p style="margin-top:0"><b>${esc(write.task)}</b> <span class="muted">(30–50 slov)</span></p>
+    <div class="card"><p style="margin-top:0"><b>${esc(write.task)}</b> <span class="muted">(${E.writeLen})</span></p>
       <textarea class="field write-area" id="wr" placeholder="Piš norsky…" spellcheck="false"></textarea>
       <div class="row" style="justify-content:space-between"><small class="muted" id="wc">0 slov</small><div class="keys" style="margin:0">${['æ', 'ø', 'å'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div></div>
       <div id="wmodel" hidden><p class="muted" style="margin-bottom:4px">Vzorová odpověď:</p><p class="say-block">${esc(write.model)} <button class="mini" data-say="${esc(write.model)}">🔊</button></p>
         <p class="muted" style="margin-bottom:4px">Zkontroluj si:</p>
-        ${['Pozdrav na začátku a podpis na konci', 'Sloveso je ve větě na 2. místě (I morgen <b>kan</b> jeg…)', 'Aspoň 30 slov', 'Odpověděla jsi na všechno ze zadání'].map(c => `<label class="check"><input type="checkbox"> ${c}</label>`).join('')}</div></div>
-    <div class="center" style="margin:18px 0"><button class="btn primary" id="evaluate">✅ Vyhodnotit zkoušku</button></div><div id="eres"></div>`;
+        ${E.checks.map(c => `<label class="check"><input type="checkbox"> ${c}</label>`).join('')}</div></div>
+    <h3 class="section-title">5 · Ústní část</h3>
+    <div class="card"><p style="margin-top:0"><b>${esc(speakT[0])}</b></p>
+      <p class="muted" style="margin:0">Mluv nahlas aspoň ${lv === 'A1' ? 'půl minuty' : lv === 'A2' ? 'minutu' : 'dvě minuty'}. U skutečné zkoušky mluvíš s dalším uchazečem a zkoušející hodnotí, jak plynule a srozumitelně se domluvíš.</p>
+      <div id="smodel" hidden><p class="muted" style="margin-bottom:4px">Takhle by mohla znít dobrá odpověď:</p><p class="say-block">${esc(speakT[1])} <button class="mini" data-say="${esc(speakT[1])}">🔊</button></p></div></div>
+    <div class="center" style="margin:18px 0"><button class="btn primary" id="evaluate">✅ Vyhodnotit test</button></div><div id="eres"></div>`;
   app.innerHTML = html;
+  const plays = listens.map(() => 0);
+  $$('[data-lsay]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const k = +b.dataset.lsay; if (plays[k] >= E.plays) return;
+    plays[k]++; const slowBox = $('.lslow', b.parentNode);
+    speak(listens[k].text, slowBox && slowBox.checked ? 0.65 : undefined);
+    const left = E.plays - plays[k];
+    b.textContent = left ? `🔊 Přehrát (${left}×)` : '🔇 Už přehráno'; b.disabled = !left;
+  });
   const wr = $('#wr');
   wr.oninput = () => { const n = (wr.value.match(/\S+/g) || []).length; $('#wc').textContent = `${n} slov`; };
   $$('.keys button').forEach(b => b.onclick = () => {
@@ -1943,18 +2000,19 @@ function renderExam(arg) {
       if (q.explain) $('.qexp', qb).innerHTML = `<small>💡 ${esc(q.explain)}</small>`;
     });
     $$('.transcript').forEach(t => { t.hidden = false; });
-    $('#wmodel').hidden = false;
+    $('#wmodel').hidden = false; $('#smodel').hidden = false;
     const good = res.read[0] + res.listen[0] + res.gram[0], all = res.read[1] + res.listen[1] + res.gram[1];
     const pct = Math.round(good / all * 100);
-    S.exams = [...(S.exams || []), { d: dayStr(), p: pct }].slice(-20); save();
+    S.exams = [...(S.exams || []), { d: dayStr(), p: pct, lv }].slice(-40); save();
     addXP(good * 3, e); checkAch();
     if (pct >= 80) confetti();
+    const prev = EXAM_LEVELS[EXAM_LEVELS.indexOf(lv) - 1], next = EXAM_LEVELS[EXAM_LEVELS.indexOf(lv) + 1];
     const bar = (name, [a, b]) => `<div class="exam-bar"><span>${name}</span><div class="bar"><i style="width:${Math.round(a / b * 100)}%"></i></div><b>${a}/${b}</b></div>`;
-    const verdict = pct >= 80 ? 'Výborně! Na úrovni A2 jsi na dobré cestě 🇳🇴' : pct >= 60 ? 'Blízko A2! Zaměř se na části, kde jsi ztratila nejvíc bodů.' : 'Zatím spíš A1. Pokračuj podle plánu a zkus to za pár týdnů znovu.';
+    const verdict = pct >= 80 ? `Gratuluju! Úroveň ${lv} máš zvládnutou 🇳🇴` : pct >= 60 ? `Blízko ${lv}! Zaměř se na části, kde jsi ztratila nejvíc bodů.` : `Zatím spíš ${prev || 'začátek A1'}. Projdi si lekce ${lv} a zkus to za pár týdnů znovu.`;
     $('#eres').innerHTML = `<div class="card center"><div class="score">${pct} %</div><h3>${verdict}</h3>
       ${bar('📖 Čtení', res.read)}${bar('👂 Poslech', res.listen)}${bar('📐 Slovíčka a gramatika', res.gram)}
-      <p class="muted">Psaní si zkontroluj podle vzoru výše. +${good * 3} XP</p>
-      <div class="row" style="justify-content:center"><a class="btn primary" href="#zkouska/start" id="examAgain">🔁 Nová zkouška</a><a class="btn" href="#zkouska">📊 Moje výsledky</a></div></div>`;
+      <p class="muted">Psaní a ústní část si zkontroluj podle vzoru výše. +${good * 3} XP</p>
+      <div class="row" style="justify-content:center">${pct >= 80 && next ? `<a class="btn primary" href="#zkouska/${next}">➡️ Další: test ${next}</a>` : ''}<a class="btn ${pct >= 80 && next ? '' : 'primary'}" href="#zkouska/${lv}/start" id="examAgain">🔁 Nový test</a><a class="btn" href="#zkouska">🎓 Všechny testy</a></div></div>`;
     $('#examAgain').onclick = ev => { ev.preventDefault(); router(); };
     $('#eres').scrollIntoView({ behavior: 'smooth' });
   };
