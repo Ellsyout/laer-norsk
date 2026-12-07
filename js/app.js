@@ -29,7 +29,7 @@ const TROLL = `<svg viewBox="0 0 120 130" aria-label="Trolli">
 </svg>`;
 
 /* ---------- Slovíčka ---------- */
-const PHRASE_TOPICS = new Set(['kafe', 'butikk', 'vei', 'prat', 'lege', 'telefon', 'kontor', 'folelser2']);
+const PHRASE_TOPICS = new Set(['kafe', 'butikk', 'vei', 'prat', 'lege', 'telefon', 'kontor', 'folelser2', 'dagen']);
 const ALL = [];
 TOPICS.forEach(t => t.words.forEach((w, i) => ALL.push({
   id: t.id + ':' + i, topic: t.id, no: w[0], cz: w[1], pron: w[2] || '', spoken: w[3] || '', note: w[4] || ''
@@ -238,10 +238,10 @@ const routes = {
   home: renderHome, topics: renderTopics, topic: renderTopic, practice: renderPractice,
   flash: renderFlash, quiz: renderQuiz, write: renderWrite, listen: renderListen, match: renderMatch,
   build: renderBuild, spoken: renderSpokenQuiz, blitz: renderBlitz,
-  gap: renderGap, order: renderOrder, gender: renderGender, tf: renderTF, dict: t => renderWrite(t, 'dict'), troll: renderTroll,
+  gap: renderGap, order: renderOrder, gender: renderGender, tf: renderTF, dict: t => renderWrite(t, 'dict'), troll: renderTroll, verbs: renderVerbs, def: renderDef,
   plan: renderPlan, slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile
 };
-const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll'];
+const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll', 'verbs', 'def'];
 function currentRoute() { const r = (location.hash.slice(1) || 'home').split('/')[0]; return routes[r] ? r : 'home'; }
 function router() {
   clearAll();
@@ -390,7 +390,9 @@ const EXERCISES = [
   ['gender', '🏷️', 'Člen en / ei / et', 'Hádej rod podstatných jmen.'],
   ['tf', '⚖️', 'Pravda, nebo lež?', '45 sekund – sedí překlad, nebo ne?'],
   ['dict', '🎧', 'Diktát', 'Poslechni si slovo a napiš ho.'],
-  ['troll', '🐐', 'Kozel a troll', 'Šibenice podle norské pohádky. Zachraň kozla!']
+  ['troll', '🐐', 'Kozel a troll', 'Šibenice podle norské pohádky. Zachraň kozla!'],
+  ['verbs', '🔁', 'Slovesné tvary', 'gå – gikk – har gått. Procvič nepravidelná slovesa.'],
+  ['def', '🎯', 'Určitý tvar', 'en bil → bilen, ei bok → boka. Lepíš člen na konec.']
 ];
 function renderPractice() {
   app.innerHTML = `
@@ -942,20 +944,62 @@ function renderTroll() {
   newRound();
 }
 
+/* ---------- Slovesné tvary ---------- */
+function renderVerbs() {
+  const FORMS = [[1, 'přítomný čas', 'I dag … jeg'], [2, 'minulý čas', 'I går … jeg'], [3, 'perfektum', 'Jeg …']];
+  const qs = sample(VERB_FORMS, 10).map(v => {
+    const [k, name] = FORMS[Math.random() * 3 | 0];
+    const others = shuffle(VERB_FORMS.filter(x => x !== v && x[k] !== v[k])).map(x => x[k]);
+    const wrong = [...new Set(others)].slice(0, 3);
+    return {
+      prompt: `<div class="label">${name}</div><div class="q">${esc(v[0])}</div><div class="muted">${esc(v[4])}</div>`,
+      answer: v[k], wrong, sayAfter: v.slice(0, 4).join(', '),
+      explain: `${esc(v[0])} – ${esc(v[1])} – ${esc(v[2])} – ${esc(v[3])}`
+    };
+  });
+  mcGame({ title: 'Slovesné tvary', questions: qs, again: '#verbs', xpPer: 12 });
+}
+
+/* ---------- Určitý tvar ---------- */
+const DEF_SKIP = new Set(['rom', 'tre', 'kilo', 'sentrum', 'museum', 'teater', 'kjøpesenter', 'treningssenter', 'nummer', 'værvarsel', 'menneske', 'politibetjent', 'soverom', 'isbre', 'sykdom', 'drøm', 'klem', 'skje', 'halv']);
+function defForm(art, n) {
+  const e = n.endsWith('e');
+  if (art === 'en') return e ? n + 'n' : n + 'en';
+  if (art === 'ei') return e ? n.slice(0, -1) + 'a' : n + 'a';
+  return e ? n + 't' : n + 'et';
+}
+function renderDef(topic) {
+  const ok = w => /^(en|ei|et) [a-zæøå-]+$/.test(w.no) && !DEF_SKIP.has(w.no.split(' ')[1]);
+  let pool = getPool(topic || S.sel).filter(ok);
+  if (pool.length < 6) pool = ALL.filter(ok);
+  const qs = sample(pool, 10).map(w => {
+    const [art, n] = w.no.split(' ');
+    const forms = ['en', 'ei', 'et'].map(a => defForm(a, n));
+    const answer = defForm(art, n);
+    return {
+      prompt: `<div class="label">Jak se řekne „ten / ta / to …“?</div><div class="q">${esc(w.no)}</div><div class="muted">${esc(w.cz)}</div>`,
+      answer, wrong: [...new Set(forms.filter(f => f !== answer))].concat([n + 'ene']).slice(0, 3),
+      alsoOk: art === 'ei' ? [defForm('en', n)] : [], wordId: w.id, sayAfter: answer,
+      explain: art === 'ei' ? `Ženský rod: <b>${esc(answer)}</b> (v bokmål jde i ${esc(defForm('en', n))}).` : art === 'et' ? 'Střední rod: + <b>-et</b>' : 'Mužský rod: + <b>-en</b>'
+    };
+  });
+  mcGame({ title: 'Určitý tvar', questions: qs, again: '#def' + (topic ? '/' + topic : '') });
+}
+
 /* ---------- Plán na 12 týdnů ---------- */
 const PLAN = [
-  ['Ahoj, Norsko!', ['hilsen', 'tall'], 'Začni stránkou <a href="#pron">Výslovnost</a>. Nauč se pozdravit, poděkovat a počítat do dvaceti.'],
+  ['Ahoj, Norsko!', ['hilsen', 'tall', 'laere'], 'Začni stránkou <a href="#pron">Výslovnost</a>. Nauč se pozdravit, poděkovat a počítat do dvaceti.'],
   ['Já a moje rodina', ['pronomen', 'familie', 'verb'], 'Přečti si gramatiku 1 a 3: členy a slovesa. Zkus o sobě říct 3 věty.'],
   ['Jídlo a nákupy', ['mat', 'mat2', 'kafe'], 'Objednej si v duchu kafe: „Jeg tar en kaffe, takk.“'],
-  ['Doma', ['hjem', 'bolig', 'farger'], 'Pojmenuj norsky 10 věcí, které vidíš kolem sebe.'],
-  ['Čas', ['tid', 'klokka', 'maned'], 'Řekni norsky, kolik je hodin, kdykoli se podíváš na hodinky.'],
+  ['Doma', ['hjem', 'bolig', 'farger', 'ting'], 'Pojmenuj norsky 10 věcí, které vidíš kolem sebe.'],
+  ['Čas a můj den', ['tid', 'klokka', 'maned', 'dagen'], 'Řekni norsky, kolik je hodin, kdykoli se podíváš na hodinky.'],
   ['Spojky a otázky', ['smaord', 'sporsmal', 'prat'], 'Malá slova jsou lepidlo řeči. Teď už poskládáš celé věty – zkus <a href="#build">Skládání vět</a>.'],
-  ['Akce a popis', ['verb2', 'adj', 'folk'], 'Gramatika 4–5: slovosled V2 a zápor. Popiš norsky kamarádku.'],
-  ['Na cestě', ['reise', 'vei', 'land'], 'Představ se: odkud jsi, jaké jazyky mluvíš, kam jedeš.'],
-  ['Příroda a počasí', ['natur', 'vaer2', 'dyr', 'klaer'], 'Každé ráno řekni norsky, jaké je počasí. Norové o něm mluví pořád!'],
-  ['Práce a peníze', ['jobb', 'yrker', 'tall2', 'kontor'], 'Gramatika 6: minulý čas. Řekni, co jsi včera dělala.'],
+  ['Akce a popis', ['verb2', 'adj', 'adj2', 'folk'], 'Gramatika 4–5: slovosled V2 a zápor. Popiš norsky kamarádku.'],
+  ['Na cestě', ['reise', 'vei', 'land', 'byen', 'bil'], 'Představ se: odkud jsi, jaké jazyky mluvíš, kam jedeš.'],
+  ['Příroda a počasí', ['natur', 'natur2', 'vaer2', 'dyr', 'klaer'], 'Každé ráno řekni norsky, jaké je počasí. Norové o něm mluví pořád!'],
+  ['Práce a peníze', ['jobb', 'yrker', 'tall2', 'kontor', 'verb3'], 'Gramatika 6: minulý čas. Řekni, co jsi včera dělala.'],
   ['Zdraví a telefon', ['kropp', 'helse', 'lege', 'teknologi', 'telefon'], 'Nacvič si telefonát: domluv si schůzku na zítra v pět.'],
-  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky.']
+  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2', 'sosial'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky.']
 ];
 const weekProgress = w => Math.round(w[1].reduce((s, id) => s + topicProgress(topicById[id]), 0) / w[1].length);
 const currentWeek = () => { const i = PLAN.findIndex(w => weekProgress(w) < 70); return i < 0 ? PLAN.length - 1 : i; };
@@ -1010,7 +1054,11 @@ function renderGrammar() {
   app.innerHTML = `
     <div class="page-head"><div class="emoji">📐</div><div><h1>Gramatika bez bolení hlavy</h1><p class="muted">Norská gramatika je k začátečníkům laskavá. Klikni na zelená slova a poslechni si je.</p></div></div>
     ${GRAMMAR.map((g, k) => `<details class="card" ${k === 0 ? 'open' : ''}><summary>${g.title}</summary>${g.html}</details>`).join('')}
-    <div class="row"><a class="btn primary" href="#build">🧱 Procvičit slovosled ve větách</a></div>`;
+    <details class="card"><summary>📋 Tabulka sloves (${VERB_FORMS.length})</summary>
+      <div class="table-wrap"><table><tr><th>Infinitiv</th><th>Přítomný</th><th>Minulý</th><th>Perfektum</th><th>Česky</th></tr>
+      ${VERB_FORMS.map(v => `<tr>${v.slice(0, 4).map(f => `<td><span class="say">${esc(f)}</span></td>`).join('')}<td>${esc(v[4])}</td></tr>`).join('')}
+      </table></div></details>
+    <div class="row"><a class="btn primary" href="#build">🧱 Skládání vět</a><a class="btn" href="#order">🔀 Slovosled</a><a class="btn" href="#verbs">🔁 Slovesné tvary</a><a class="btn" href="#def">🎯 Určitý tvar</a><a class="btn" href="#gender">🏷️ Člen</a></div>`;
 }
 
 /* ---------- Výslovnost ---------- */
