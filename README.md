@@ -4,10 +4,13 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 
 ## Co v ní je
 - **51 lekcí, přes 1000 slovíček a frází** a **plán na 12 týdnů** k úrovni A2: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
+- **12 dialogů** z běžného života s poslechem a otázkami na porozumění
+- **Slovník** s vyhledáváním česky i norsky a **množné číslo** u podstatných jmen
+- **Kontrolní test** na konci každého týdne plánu
 - **Výslovnost** s ukázkami (å, ø, æ, kj, skj…)
 - **Hovorová norština**: zkratky, slang, citoslovce a tabulka nářečí
 - **Gramatika** ve 20 lekcích + tabulka nepravidelných sloves
-- **16 cvičení**: slovesné tvary, určitý tvar, kartičky s chytrým opakováním, kvíz, psaní, diktát, poslech, spojovačka na čas, skládání vět, doplň větu, slovosled, člen en/ei/et, spisovně × hovorově, Bleskovka, Pravda, nebo lež? a šibenice Kozel a troll
+- **17 cvičení**: množné číslo, slovesné tvary, určitý tvar, kartičky s chytrým opakováním, kvíz, psaní, diktát, poslech, spojovačka na čas, skládání vět, doplň větu, slovosled, člen en/ei/et, spisovně × hovorově, Bleskovka, Pravda, nebo lež? a šibenice Kozel a troll
 - XP, úrovně, série dní, denní cíl a odznaky; postup se ukládá v prohlížeči
 - Kultura: koselig, dugnad, hytte, 17. mai…
 
