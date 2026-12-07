@@ -17,4 +17,11 @@
    Tyto údaje nejsou tajné – jsou určené k vložení do webové stránky.
    Data chrání pravidla Firestore (soubor firestore.rules).
    ========================================================= */
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC915zM9IFisTPRAWdFuqdErPU5GaKUfbA",
+  authDomain: "laer-norsk-753d4.firebaseapp.com",
+  projectId: "laer-norsk-753d4",
+  storageBucket: "laer-norsk-753d4.firebasestorage.app",
+  messagingSenderId: "829128897153",
+  appId: "1:829128897153:web:1199662f3a096a1ce51380"
+};
