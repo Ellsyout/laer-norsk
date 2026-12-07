@@ -173,10 +173,17 @@ let NO_VOICES = [];
 function loadVoices() {
   if (!('speechSynthesis' in window)) return;
   NO_VOICES = speechSynthesis.getVoices().filter(v => /^(nb|no|nn)\b/i.test(v.lang) || /norw|norsk/i.test(v.name));
+  const vi = document.getElementById('vinfo'); if (vi) vi.textContent = voiceInfo();
 }
 if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
 function pickVoice() {
   return NO_VOICES.find(v => v.name === S.voice) || NO_VOICES.find(v => /natural|online/i.test(v.name)) || NO_VOICES[0];
+}
+function voiceInfo() {
+  if (!('speechSynthesis' in window)) return '🔇 Tento prohlížeč neumí přehrávat řeč – zkus Chrome nebo Samsung Internet.';
+  const all = speechSynthesis.getVoices();
+  if (!all.length) return '🔍 Prohlížeč zatím nenabídl žádné hlasy. Zkus ▶️ Test – na mobilu může mluvit i bez hlasu v seznamu.';
+  return `🔍 Prohlížeč nabízí ${all.length} hlasů, z toho norských: ${NO_VOICES.length}.`;
 }
 let warnedVoice = false;
 function speak(text, rate) {
@@ -1267,6 +1274,7 @@ function renderProfile() {
         <p><label>Denní cíl: <select id="goal">${[20, 30, 50, 100].map(g => `<option ${S.goal === g ? 'selected' : ''} value="${g}">${g} XP</option>`).join('')}</select></label></p>
         <p><label>Hlas: <select id="voice">${NO_VOICES.length ? NO_VOICES.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('') : '<option>— žádný norský hlas —</option>'}</select></label>
         <button class="btn small" data-say="Hei! Jeg heter Trolli, og jeg snakker norsk.">▶️ Test</button></p>
+        <p class="muted" id="vinfo" style="font-size:.85em;margin-top:-4px">${voiceInfo()}</p>
         <p><label>Rychlost řeči: <input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${S.rate}"> <span id="rv">${S.rate}</span></label></p>
         <p><label><input type="checkbox" id="auto" ${S.autoSpeak ? 'checked' : ''}> Automaticky přehrávat slova ve cvičeních</label></p>
         <button class="btn small" id="reset" style="border-color:var(--red)">🗑️ Smazat můj postup</button>
