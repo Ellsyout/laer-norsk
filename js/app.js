@@ -1,0 +1,860 @@
+'use strict';
+/* =========================================================
+   Lær norsk – logika aplikace
+   ========================================================= */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sample = (a, n) => shuffle(a).slice(0, n);
+const DAY = 864e5;
+const dayStr = (d = new Date()) => d.toLocaleDateString('sv');
+
+const FLAG = `<svg viewBox="0 0 22 16"><rect width="22" height="16" fill="#BA0C2F"/><rect x="6" width="4" height="16" fill="#fff"/><rect y="6" width="22" height="4" fill="#fff"/><rect x="7" width="2" height="16" fill="#00205B"/><rect y="7" width="22" height="2" fill="#00205B"/></svg>`;
+$$('.flag-svg').forEach(el => el.innerHTML = FLAG);
+
+const TROLL = `<svg viewBox="0 0 120 130" aria-label="Trolli">
+  <path d="M30 40 Q20 5 45 22 Q55 0 62 22 Q75 2 82 25 Q100 10 90 42Z" fill="#c76b2b"/>
+  <ellipse cx="60" cy="72" rx="40" ry="44" fill="#8fbf6a"/>
+  <ellipse cx="18" cy="66" rx="10" ry="15" fill="#7dab5a"/><ellipse cx="102" cy="66" rx="10" ry="15" fill="#7dab5a"/>
+  <circle cx="45" cy="60" r="10" fill="#fff"/><circle cx="75" cy="60" r="10" fill="#fff"/>
+  <circle cx="47" cy="62" r="5" fill="#1a2340"/><circle cx="77" cy="62" r="5" fill="#1a2340"/>
+  <circle cx="49" cy="60" r="1.8" fill="#fff"/><circle cx="79" cy="60" r="1.8" fill="#fff"/>
+  <ellipse cx="60" cy="80" rx="13" ry="16" fill="#7aa857"/>
+  <path d="M40 98 Q60 114 80 98" stroke="#1a2340" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <rect x="50" y="100" width="7" height="8" rx="1" fill="#fff"/><rect x="63" y="100" width="7" height="8" rx="1" fill="#fff"/>
+  <circle cx="34" cy="82" r="6" fill="#f29a9a" opacity=".55"/><circle cx="86" cy="82" r="6" fill="#f29a9a" opacity=".55"/>
+</svg>`;
+
+/* ---------- Slovíčka ---------- */
+const PHRASE_TOPICS = new Set(['kafe', 'butikk', 'vei', 'prat', 'lege']);
+const ALL = [];
+TOPICS.forEach(t => t.words.forEach((w, i) => ALL.push({
+  id: t.id + ':' + i, topic: t.id, no: w[0], cz: w[1], pron: w[2] || '', spoken: w[3] || '', note: w[4] || ''
+})));
+const topicById = Object.fromEntries(TOPICS.map(t => [t.id, t]));
+const isSentence = w => PHRASE_TOPICS.has(w.topic) || /[.?!…]$/.test(w.no);
+
+/* ---------- Stav (localStorage) ---------- */
+const KEY = 'laer-norsk-v1';
+const DEF = {
+  xp: 0, streak: 0, lastDay: null, today: { date: null, xp: 0 }, goal: 30,
+  words: {}, ach: [], best: { match: null, blitz: 0 }, flags: {},
+  sel: 'all', cardDir: 'no', voice: '', rate: 0.9, autoSpeak: true
+};
+let S;
+try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); }
+catch { S = structuredClone(DEF); }
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+const INTERVALS = [0, 1, 2, 4, 8, 16]; // dny pro boxy 0–5
+function markWord(id, ok) {
+  const st = S.words[id] || { box: 0, due: 0, ok: 0, bad: 0 };
+  if (ok) { st.box = Math.min(5, st.box + 1); st.ok++; }
+  else { st.box = 1; st.bad++; }
+  st.due = Date.now() + INTERVALS[st.box] * DAY - 3600e3;
+  S.words[id] = st; save();
+}
+const boxOf = id => (S.words[id] ? S.words[id].box : 0);
+const known = (min = 2) => Object.values(S.words).filter(w => w.box >= min).length;
+const isDue = w => S.words[w.id] && S.words[w.id].due <= Date.now();
+const dueWords = () => ALL.filter(isDue);
+const topicProgress = t => {
+  const ws = ALL.filter(w => w.topic === t.id);
+  return Math.round(ws.reduce((s, w) => s + Math.min(boxOf(w.id), 3), 0) / (ws.length * 3) * 100);
+};
+
+function currentStreak() {
+  if (!S.lastDay) return 0;
+  const y = dayStr(new Date(Date.now() - DAY));
+  return (S.lastDay === dayStr() || S.lastDay === y) ? S.streak : 0;
+}
+
+/* ---------- Úrovně a odznaky ---------- */
+const LEVELS = [[0, 'Turist', '🧳'], [100, 'Backpacker', '🎒'], [250, 'Fjordvandrer', '🥾'], [500, 'Hyttekos', '🏡'],
+  [900, 'Skiløper', '⛷️'], [1400, 'Trollknuser', '🪓'], [2000, 'Viking', '⚔️'], [3000, 'Nordlysjeger', '🌌'], [5000, 'Ekte nordmann', '👑']];
+function levelInfo(xp) {
+  let i = 0; while (i < LEVELS.length - 1 && xp >= LEVELS[i + 1][0]) i++;
+  const c = LEVELS[i], n = LEVELS[i + 1];
+  return { i, name: c[1], icon: c[2], next: n ? n[0] : null, nextName: n ? n[1] : null, pct: n ? (xp - c[0]) / (n[0] - c[0]) * 100 : 100 };
+}
+
+const ACH = [
+  { id: 'first', icon: '🌱', name: 'První krok', desc: 'Získej první XP', test: () => S.xp > 0 },
+  { id: 'w10', icon: '📗', name: '10 slovíček', desc: 'Uč se 10 slov', test: () => known() >= 10 },
+  { id: 'w50', icon: '📘', name: '50 slovíček', desc: 'Uč se 50 slov', test: () => known() >= 50 },
+  { id: 'w150', icon: '📚', name: '150 slovíček', desc: 'Uč se 150 slov', test: () => known() >= 150 },
+  { id: 'w300', icon: '🎓', name: 'Slovník v hlavě', desc: 'Uč se 300 slov', test: () => known() >= 300 },
+  { id: 's3', icon: '🔥', name: 'Rozjetá', desc: '3 dny v řadě', test: () => currentStreak() >= 3 },
+  { id: 's7', icon: '🌟', name: 'Týden v kuse', desc: '7 dní v řadě', test: () => currentStreak() >= 7 },
+  { id: 's30', icon: '🏆', name: 'Měsíc norštiny', desc: '30 dní v řadě', test: () => currentStreak() >= 30 },
+  { id: 'x500', icon: '💎', name: '500 XP', desc: 'Nasbírej 500 XP', test: () => S.xp >= 500 },
+  { id: 'x2000', icon: '⚔️', name: 'Viking', desc: 'Nasbírej 2000 XP', test: () => S.xp >= 2000 },
+  { id: 'perfect', icon: '🎯', name: 'Bez chyby', desc: 'Kvíz 10/10', test: () => S.flags.perfect },
+  { id: 'speed', icon: '⚡', name: 'Bleskurychlá', desc: 'Spojovačka pod 25 s', test: () => S.best.match && S.best.match < 25 },
+  { id: 'blitz', icon: '🌩️', name: 'Bouřka', desc: 'Bleskovka: 15+ bodů', test: () => S.best.blitz >= 15 },
+  { id: 'builder', icon: '🧱', name: 'Stavitelka vět', desc: 'Slož 10 vět', test: () => (S.flags.sentences || 0) >= 10 },
+  { id: 'slang', icon: '😎', name: 'Mluvíš jako Nor', desc: 'Otevři Hovorovou norštinu', test: () => S.flags.slang },
+  { id: 'culture', icon: '🏔️', name: 'Kulturní typ', desc: 'Navštiv Kulturu', test: () => S.flags.culture },
+  { id: 'listen', icon: '👂', name: 'Dobré ucho', desc: 'Poslech 8/8', test: () => S.flags.listenPerfect }
+];
+function checkAch() {
+  ACH.forEach(a => {
+    if (!S.ach.includes(a.id) && a.test()) { S.ach.push(a.id); toast(`${a.icon} Odznak: ${a.name}!`, true); }
+  });
+  save();
+}
+
+function addXP(n, ev) {
+  if (n <= 0) return;
+  const before = levelInfo(S.xp).i;
+  const td = dayStr();
+  if (S.lastDay !== td) {
+    S.streak = S.lastDay === dayStr(new Date(Date.now() - DAY)) ? S.streak + 1 : 1;
+    S.lastDay = td;
+  }
+  if (S.today.date !== td) S.today = { date: td, xp: 0 };
+  const hadGoal = S.today.xp >= S.goal;
+  S.xp += n; S.today.xp += n;
+  if (!hadGoal && S.today.xp >= S.goal) { toast('🎉 Denní cíl splněn! Bra jobba!', true); confetti(); }
+  const after = levelInfo(S.xp);
+  if (after.i > before) { toast(`${after.icon} Nová úroveň: ${after.name}!`, true); confetti(); }
+  if (ev && ev.target && ev.target.getBoundingClientRect) floatXP(n, ev.target);
+  save(); updatePill(); checkAch();
+}
+
+/* ---------- UI pomocníci ---------- */
+function toast(msg, gold) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (gold ? ' gold' : ''); t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 2800);
+}
+function confetti(n = 70) {
+  const colors = ['#BA0C2F', '#fff', '#00205B', '#2cf5b0', '#7b5cff', '#ffcc4d'];
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div'); c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw'; c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 2 + Math.random() * 2 + 's'; c.style.animationDelay = Math.random() * .5 + 's';
+    document.body.appendChild(c); setTimeout(() => c.remove(), 5000);
+  }
+}
+function floatXP(n, el) {
+  const r = el.getBoundingClientRect();
+  const f = document.createElement('div'); f.className = 'xp-float'; f.textContent = '+' + n + ' XP';
+  f.style.left = r.left + 20 + 'px'; f.style.top = r.top + 'px';
+  document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+}
+function updatePill() { const L = levelInfo(S.xp); $('#xpPill').textContent = `${L.icon} ${S.xp} XP · 🔥 ${currentStreak()}`; }
+const dots = box => '<div class="dots" title="Úroveň znalosti">' + [1, 2, 3, 4, 5].map(i => `<i class="${box >= i ? 'on' : ''}"></i>`).join('') + '</div>';
+const back = (href = '#practice', label = 'Zpět na cvičení') => `<a class="back" href="${href}">← ${label}</a>`;
+
+/* ---------- Řeč (Web Speech API) ---------- */
+let NO_VOICES = [];
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  NO_VOICES = speechSynthesis.getVoices().filter(v => /^(nb|no|nn)\b/i.test(v.lang) || /norw|norsk/i.test(v.name));
+}
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function pickVoice() {
+  return NO_VOICES.find(v => v.name === S.voice) || NO_VOICES.find(v => /natural|online/i.test(v.name)) || NO_VOICES[0];
+}
+let warnedVoice = false;
+function speak(text, rate) {
+  if (!('speechSynthesis' in window)) { toast('Tvůj prohlížeč neumí přehrávat řeč 😢'); return; }
+  const clean = String(text).replace(/…|\.\.\./g, '').replace(/\s*\/\s*/g, ', ').replace(/[()]/g, '').replace(/'/g, '');
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = 'nb-NO'; u.rate = rate || S.rate;
+  const v = pickVoice(); if (v) u.voice = v;
+  else if (!warnedVoice) { warnedVoice = true; toast('Nemáš nainstalovaný norský hlas – návod najdeš v Profilu.'); }
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-say]');
+  if (el) { e.stopPropagation(); speak(el.dataset.say, el.dataset.rate ? +el.dataset.rate : undefined); return; }
+  const s = e.target.closest('.say');
+  if (s) speak(s.textContent);
+});
+
+/* ---------- Výběr slov pro cvičení ---------- */
+function getPool(sel = S.sel) {
+  if (sel === 'all') return ALL;
+  if (sel === 'words') return ALL.filter(w => !isSentence(w));
+  if (sel === 'learned') { const p = ALL.filter(w => S.words[w.id]); return p.length >= 8 ? p : ALL; }
+  const p = ALL.filter(w => w.topic === sel);
+  return p.length >= 4 ? p : ALL;
+}
+function distractors(w, field, n = 3) {
+  const same = shuffle(ALL.filter(x => x.topic === w.topic && x[field] !== w[field]));
+  const other = shuffle(ALL.filter(x => x.topic !== w.topic && x[field] !== w[field] && isSentence(x) === isSentence(w)));
+  const out = [];
+  for (const x of [...same, ...other]) { if (!out.includes(x[field])) out.push(x[field]); if (out.length >= n) break; }
+  return out;
+}
+function selectHTML() {
+  return `<select id="sel">
+    <option value="all">🌍 Všechna slovíčka a fráze</option>
+    <option value="words">🔤 Jen slovíčka (bez vět)</option>
+    <option value="learned">🔁 Už procvičovaná</option>
+    <optgroup label="Témata">${TOPICS.map(t => `<option value="${t.id}">${t.icon} ${esc(t.name)}</option>`).join('')}</optgroup>
+  </select>`;
+}
+
+/* ---------- Normalizace odpovědí ---------- */
+function norm(s) {
+  return s.toLowerCase().replace(/[.,!?;:„“"'…()]/g, '')
+    .replace(/æ/g, 'ae').replace(/ø/g, 'oe').replace(/å/g, 'aa').replace(/\s+/g, ' ').trim();
+}
+const stripArt = s => s.replace(/^(en|ei|et|aa)\s+/, '');
+const stripArtRaw = s => s.replace(/^(en|ei|et|å)\s+/i, '');
+function lev(a, b) {
+  const m = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) m[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    m[i][j] = Math.min(m[i - 1][j] + 1, m[i][j - 1] + 1, m[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return m[a.length][b.length];
+}
+function checkTyped(input, w) {
+  const inp = stripArt(norm(input));
+  if (!inp) return 'bad';
+  const vs = [...w.no.split('/'), ...(w.spoken ? w.spoken.split('/') : [])].map(v => stripArt(norm(v))).filter(Boolean);
+  if (vs.includes(inp)) return 'ok';
+  if (vs.some(v => v.length > 3 && lev(v, inp) <= (v.length > 9 ? 2 : 1))) return 'close';
+  return 'bad';
+}
+
+/* ---------- Router ---------- */
+let timers = [];
+const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
+const every = (fn, ms) => { const t = setInterval(fn, ms); timers.push(t); return t; };
+let keyHandler = null;
+function clearAll() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; keyHandler = null; }
+document.addEventListener('keydown', e => { if (keyHandler && !e.target.matches('input, select')) keyHandler(e); });
+
+const routes = {
+  home: renderHome, topics: renderTopics, topic: renderTopic, practice: renderPractice,
+  flash: renderFlash, quiz: renderQuiz, write: renderWrite, listen: renderListen, match: renderMatch,
+  build: renderBuild, spoken: renderSpokenQuiz, blitz: renderBlitz,
+  slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile
+};
+const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz'];
+function currentRoute() { const r = (location.hash.slice(1) || 'home').split('/')[0]; return routes[r] ? r : 'home'; }
+function router() {
+  clearAll();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const [, ...args] = (location.hash.slice(1) || 'home').split('/');
+  const route = currentRoute();
+  routes[route](...args.map(decodeURIComponent));
+  const navR = GAME_ROUTES.includes(route) ? 'practice' : route === 'topic' ? 'topics' : route;
+  $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === navR));
+  app.style.animation = 'none'; void app.offsetWidth; app.style.animation = '';
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', router);
+
+/* =========================================================
+   STRÁNKY
+   ========================================================= */
+const GREETINGS = [
+  'Hei hei! Jeg er Trolli. Klar for litt norsk?',
+  'Hva skjer? Dneska se naučíme něco nového!',
+  'God dag! Každý den kousek – a za chvíli mluvíš!',
+  'Morn! Klikni na mě a něco ti řeknu norsky.',
+  'Ut på tur, aldri sur! Jdeme na to?',
+  'Skjer\'a? Dneska zkus Bleskovku! ⚡'
+];
+const TROLL_SAYS = ['Hei! Jeg heter Trolli.', 'Lykke til!', 'Du er flink!', 'Så koselig!', 'Ha det bra!', 'Takk for i dag!'];
+
+function wordOfDay() {
+  const pool = ALL.filter(w => !isSentence(w));
+  const d = dayStr(); let h = 0; for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return pool[h % pool.length];
+}
+
+function renderHome() {
+  const L = levelInfo(S.xp), due = dueWords().length, wod = wordOfDay();
+  const todayXp = S.today.date === dayStr() ? S.today.xp : 0;
+  const goalPct = Math.min(100, Math.round(todayXp / S.goal * 100));
+  const next = TOPICS.find(t => topicProgress(t) < 80) || TOPICS[0];
+  app.innerHTML = `
+  <section class="hero card">
+    <div class="mascot" id="mascot" title="Klikni na mě!">${TROLL}</div>
+    <div>
+      <div class="bubble">${esc(GREETINGS[Math.random() * GREETINGS.length | 0])}</div>
+      <h1>Lær norsk!</h1>
+      <p class="muted">Norština od úplného začátku: spisovná <b>bokmål</b> i to, jak Norové <b>opravdu mluví</b>.
+      Slovíčka, výslovnost, hry a kousek norské duše.</p>
+    </div>
+  </section>
+
+  <section class="stats-row">
+    <div class="card stat"><div class="big">${L.icon}</div><b>${L.name}</b>
+      <div class="bar"><i style="width:${L.pct}%"></i></div>
+      <small>${S.xp} XP${L.next ? ` · další: ${L.nextName} (${L.next})` : ' · maximum!'}</small></div>
+    <div class="card stat"><div class="big">🔥 ${currentStreak()}</div><b>dní v řadě</b><br><small>Uč se každý den a oheň neuhasne.</small></div>
+    <div class="card stat"><div class="ring" style="--p:${goalPct}"><b>${todayXp}/${S.goal}</b></div><b>Denní cíl</b><br><small>${goalPct >= 100 ? 'Splněno! 🎉' : 'XP dnes'}</small></div>
+    <div class="card stat"><div class="big">📖 ${known()}</div><b>naučených slov</b><br><small>z ${ALL.length} slovíček a frází</small></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card wod">
+      <small>✨ SLOVO DNE</small>
+      <div class="row" style="margin:6px 0"><button class="play" data-say="${esc(wod.no)}">🔊</button><span class="no">${esc(wod.no)}</span></div>
+      <div><b>${esc(wod.cz)}</b></div>
+      <div class="meta"><span class="pron">🗣️ [${esc(wod.pron)}]</span>${wod.spoken ? `<span class="spoken" data-say="${esc(wod.spoken)}">💬 hovorově: <b>${esc(wod.spoken)}</b></span>` : ''}</div>
+      ${wod.note ? `<div class="note">💡 ${esc(wod.note)}</div>` : ''}
+    </div>
+    <div class="card actions">
+      <a class="btn primary" href="#topic/${next.id}">▶️ Pokračovat: ${next.icon} ${esc(next.name)}</a>
+      <a class="btn aur" href="#flash">🃏 Opakování kartiček ${due ? `(${due} čeká)` : ''}</a>
+      <a class="btn" href="#blitz">⚡ Bleskovka – 60 sekund</a>
+      <a class="btn" href="#slang">💬 Jak mluví Norové doopravdy</a>
+    </div>
+  </section>
+
+  ${S.xp === 0 ? `<section class="card info" style="margin-top:14px">
+    <h3>👋 Neumíš ani slovo? Perfektní start!</h3>
+    <ol>
+      <li>Projdi <a href="#pron">Výslovnost</a> – 5 minut a budeš vědět, jak se čte å, ø, æ.</li>
+      <li>Otevři lekci <a href="#topic/hilsen">Pozdravy</a> a klikej na 🔊.</li>
+      <li>Zahraj si <a href="#practice">cvičení</a> – kartičky si samy pamatují, co umíš.</li>
+    </ol></section>` : ''}`;
+  $('#mascot').onclick = () => { const s = TROLL_SAYS[Math.random() * TROLL_SAYS.length | 0]; $('.bubble').textContent = s; speak(s); };
+}
+
+function renderTopics() {
+  const card = t => {
+    const p = topicProgress(t);
+    return `<a class="card topic-card" href="#topic/${t.id}">
+      <div class="emoji">${t.icon}</div><h3>${esc(t.name)}</h3><div class="no-name">${esc(t.no)}</div>
+      <div class="bar"><i style="width:${p}%"></i></div><small>${t.words.length} položek · ${p} %</small></a>`;
+  };
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">📚</div><div><h1>Lekce</h1><p class="muted">Klikni na téma, poslechni si slovíčka a pak je procvič.</p></div></div>
+    <h3 class="section-title">Slovíčka</h3>
+    <div class="grid">${TOPICS.filter(t => !PHRASE_TOPICS.has(t.id)).map(card).join('')}</div>
+    <h3 class="section-title">Fráze do situací</h3>
+    <div class="grid">${TOPICS.filter(t => PHRASE_TOPICS.has(t.id)).map(card).join('')}</div>`;
+}
+
+function wordRow(w) {
+  const box = boxOf(w.id);
+  return `<div class="card word ${box >= 3 ? 'known' : ''}">
+    <button class="play" data-say="${esc(w.no)}" title="Přehrát">🔊</button>
+    <div class="wtxt">
+      <div class="no">${esc(w.no)}</div><div class="cz">${esc(w.cz)}</div>
+      <div class="meta"><span class="pron" title="Přibližná výslovnost">🗣️ [${esc(w.pron)}]</span>
+      ${w.spoken ? `<span class="spoken" data-say="${esc(w.spoken)}" title="Přehrát hovorovou verzi">💬 hovorově: <b>${esc(w.spoken)}</b></span>` : ''}
+      <span class="spoken" style="background:rgba(255,255,255,.08);color:var(--muted)" data-say="${esc(w.no)}" data-rate="0.55">🐢 pomalu</span></div>
+      ${w.note ? `<div class="note">💡 ${esc(w.note)}</div>` : ''}
+    </div>${dots(box)}</div>`;
+}
+
+function renderTopic(id) {
+  const t = topicById[id]; if (!t) return renderTopics();
+  const ws = ALL.filter(w => w.topic === id);
+  if (!S.flags['seen_' + id]) { S.flags['seen_' + id] = true; addXP(5); }
+  app.innerHTML = `${back('#topics', 'Všechna témata')}
+    <div class="page-head"><div class="emoji">${t.icon}</div><div><h1>${esc(t.name)}</h1><p class="muted"><i>${esc(t.no)}</i> · ${ws.length} položek · ${topicProgress(t)} % zvládnuto</p></div></div>
+    <div class="row" style="margin-bottom:16px">
+      <a class="btn primary" href="#flash/${id}">🃏 Kartičky</a>
+      <a class="btn" href="#quiz/${id}">🎯 Kvíz</a>
+      <a class="btn" href="#write/${id}">✍️ Psaní</a>
+      <a class="btn" href="#listen/${id}">👂 Poslech</a>
+      <a class="btn" href="#match/${id}">🧩 Spojovačka</a>
+    </div>
+    <p class="muted">💬 <span style="color:#ffe39a">Žluté štítky</span> ukazují, jak se to řekne v běžné řeči. 🗣️ Výslovnost je přibližná, psaná česky – vždycky si to i poslechni.</p>
+    <div class="word-list">${ws.map(wordRow).join('')}</div>`;
+}
+
+/* ---------- Přehled cvičení ---------- */
+const EXERCISES = [
+  ['flash', '🃏', 'Kartičky', 'Chytré opakování – aplikace si pamatuje, co umíš.'],
+  ['quiz', '🎯', 'Kvíz', '10 otázek, 4 možnosti. Zvládneš to bez chyby?'],
+  ['write', '✍️', 'Psaní', 'Napiš norsky. Na å, ø, æ máš tlačítka.'],
+  ['listen', '👂', 'Poslech', 'Poslechni si a vyber, co to znamená.'],
+  ['match', '🧩', 'Spojovačka', 'Spoj dvojice na čas. Překonej svůj rekord!'],
+  ['build', '🧱', 'Skládání vět', 'Poskládej norskou větu ze slov.'],
+  ['spoken', '😎', 'Spisovně × hovorově', 'Poznáš, co Nor říká, když mluví po svém?'],
+  ['blitz', '⚡', 'Bleskovka', '60 sekund, co nejvíc správně. Kombo násobí XP!']
+];
+function renderPractice() {
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">🎮</div><div><h1>Cvičení</h1><p class="muted">Vyber, co chceš procvičovat, a pusť se do hry.</p></div></div>
+    <div class="card row" style="margin-bottom:16px"><b>Procvičovat:</b> ${selectHTML()}</div>
+    <div class="grid">${EXERCISES.map(e => `<a class="card ex-card" href="#${e[0]}"><div class="emoji">${e[1]}</div><h3>${e[2]}</h3><small>${e[3]}</small></a>`).join('')}</div>`;
+  const sel = $('#sel'); sel.value = S.sel;
+  sel.onchange = () => { S.sel = sel.value; save(); };
+}
+
+/* ---------- Výsledková obrazovka ---------- */
+function showResult({ score, total, xp, again, extra = '' }) {
+  const pct = total ? score / total : 1;
+  const msg = pct === 1 ? 'Perfekt! Du er kjempeflink! 🤩' : pct >= .7 ? 'Bra jobba! 💪' : pct >= .4 ? 'Ikke verst! Jde ti to.' : 'Øvelse gjør mester – cvičení dělá mistra!';
+  if (pct >= .8) confetti();
+  app.innerHTML = `<div class="game"><div class="card result">
+    <div class="mascot" style="width:110px;margin:0 auto">${TROLL}</div>
+    <div class="score">${score}${total ? ' / ' + total : ''}</div>
+    <h2>${msg}</h2>${extra}
+    <p class="muted">Získáno <b style="color:var(--gold)">+${xp} XP</b></p>
+    <div class="row" style="justify-content:center"><a class="btn primary" href="${again}" id="again">🔁 Znovu</a><a class="btn" href="#practice">🎮 Jiné cvičení</a></div>
+  </div></div>`;
+  $('#again').onclick = e => { e.preventDefault(); if (location.hash === again) router(); else location.hash = again; };
+}
+
+/* ---------- Kartičky ---------- */
+function renderFlash(topic) {
+  const pool = getPool(topic || S.sel);
+  const rev = shuffle(pool.filter(isDue)).slice(0, 20);
+  const fresh = pool.filter(w => !S.words[w.id]).slice(0, 10);
+  let queue = [...rev, ...fresh];
+  let practiceMode = false;
+  if (!queue.length) { queue = sample(pool, 10); practiceMode = true; }
+  const total = queue.length; let done = 0, xp = 0, flipped = false;
+  const retry = new Set();
+  const again = '#flash' + (topic ? '/' + topic : '');
+
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="progress"><div class="bar"><i id="pb" style="width:0"></i></div><small id="cnt"></small></div>
+    <button class="btn small" id="dir"></button></div>
+    ${practiceMode ? '<p class="muted center">Všechno máš zopakované 🎉 – tady je pár náhodných kartiček navíc.</p>' : ''}
+    <div class="flip" id="flip"><div class="flip-inner"><div class="face front" id="front"></div><div class="face back" id="backf"></div></div></div>
+    <div class="row" style="justify-content:center" id="btns"></div>
+    <p class="center muted"><small>Mezerník = otočit · 1 = nevím · 2 = vím</small></p></div>`;
+
+  const dirLabel = () => { $('#dir').textContent = '🔄 ' + (S.cardDir === 'no' ? 'NO → CZ' : 'CZ → NO'); };
+  dirLabel();
+  $('#dir').onclick = () => { S.cardDir = S.cardDir === 'no' ? 'cz' : 'no'; save(); dirLabel(); show(); };
+  const flipEl = $('#flip');
+  function show() {
+    if (!queue.length) {
+      return showResult({ score: done, total: 0, xp, again, extra: `<p>Prošla jsi ${total} kartiček. Ty, které neumíš, ti připomenu brzy znovu.</p>` });
+    }
+    const w = queue[0]; flipped = false; flipEl.classList.remove('flipped');
+    const noSide = `<button class="play big" data-say="${esc(w.no)}">🔊</button><div class="big">${esc(w.no)}</div><div class="pron">[${esc(w.pron)}]</div>`;
+    const czSide = `<div class="big">${esc(w.cz)}</div>`;
+    const extra = `${w.spoken ? `<div class="spoken" data-say="${esc(w.spoken)}">💬 hovorově: <b>${esc(w.spoken)}</b></div>` : ''}${w.note ? `<div class="note">💡 ${esc(w.note)}</div>` : ''}`;
+    if (S.cardDir === 'no') {
+      $('#front').innerHTML = noSide + '<div class="hint">Klikni pro otočení</div>';
+      $('#backf').innerHTML = czSide + `<div>${esc(w.no)}</div>` + extra;
+      if (S.autoSpeak) later(() => speak(w.no), 250);
+    } else {
+      $('#front').innerHTML = czSide + '<div class="hint">Vybav si to norsky… a otoč</div>';
+      $('#backf').innerHTML = noSide + extra;
+    }
+    $('#btns').innerHTML = `<button class="btn primary" id="flipBtn">👀 Otočit</button>`;
+    $('#flipBtn').onclick = flip;
+    $('#pb').style.width = (done / total * 100) + '%';
+    $('#cnt').textContent = `${done} / ${total}`;
+  }
+  function flip() {
+    if (flipped || !queue.length) return; flipped = true; flipEl.classList.add('flipped');
+    const w = queue[0];
+    if (S.cardDir === 'cz' && S.autoSpeak) speak(w.no);
+    $('#btns').innerHTML = `<button class="btn" id="no">😬 Nevím</button><button class="btn aur" id="yes">😊 Vím!</button>`;
+    $('#no').onclick = () => answer(false); $('#yes').onclick = e => answer(true, e);
+  }
+  function answer(ok, e) {
+    const w = queue.shift();
+    if (!practiceMode || ok) markWord(w.id, ok && !retry.has(w.id));
+    if (ok) { done++; const g = retry.has(w.id) ? 2 : 5; xp += g; addXP(g, e); }
+    else { retry.add(w.id); queue.splice(Math.min(queue.length, 3), 0, w); }
+    show();
+  }
+  flipEl.onclick = e => { if (!e.target.closest('[data-say]')) flip(); };
+  keyHandler = e => {
+    if (e.code === 'Space') { e.preventDefault(); flip(); }
+    else if (flipped && e.key === '1') answer(false);
+    else if (flipped && e.key === '2') answer(true);
+  };
+  show();
+}
+
+/* ---------- Obecná hra s výběrem z možností ---------- */
+function mcGame({ title, questions, again, xpPer = 10, onEnd }) {
+  let i = 0, score = 0, xp = 0, combo = 0;
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div><div class="combo" id="combo"></div></div>
+    <div class="card prompt" id="prompt"></div>
+    <div class="options" id="opts"></div>
+    <div class="feedback" id="fb"></div></div>`;
+  function show() {
+    if (i >= questions.length) {
+      if (onEnd) onEnd(score, questions.length);
+      return showResult({ score, total: questions.length, xp, again });
+    }
+    const q = questions[i];
+    $('#pb').style.width = (i / questions.length * 100) + '%';
+    $('#cnt').textContent = `${title} · ${i + 1} / ${questions.length}`;
+    $('#prompt').innerHTML = q.prompt;
+    $('#fb').textContent = ''; $('#fb').className = 'feedback';
+    const opts = shuffle([q.answer, ...q.wrong]);
+    $('#opts').innerHTML = opts.map((o, k) => `<button class="opt" data-o="${esc(o)}">${k + 1}. ${esc(o)}</button>`).join('');
+    $$('.opt').forEach(b => b.onclick = e => pick(b, e));
+    if (q.onShow) q.onShow();
+  }
+  function pick(b, e) {
+    const q = questions[i]; const ok = b.dataset.o === q.answer;
+    $$('.opt').forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
+    if (ok) {
+      combo++; score++; const g = xpPer + (combo >= 3 ? 5 : 0); xp += g; addXP(g, e);
+      $('#fb').className = 'feedback ok'; $('#fb').textContent = ['Riktig! ✅', 'Flott! 🌟', 'Supert! 🎉', 'Bra! 👍'][Math.random() * 4 | 0];
+    } else {
+      combo = 0; b.classList.add('wrong');
+      $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně je: <b>${esc(q.answer)}</b>`;
+    }
+    $('#combo').textContent = combo >= 2 ? `🔥 x${combo}` : '';
+    if (q.wordId) markWord(q.wordId, ok);
+    if (q.sayAfter && S.autoSpeak) speak(q.sayAfter);
+    i++; later(show, ok ? 1000 : 2000);
+  }
+  keyHandler = e => { const btn = $$('.opt')[+e.key - 1]; if (btn && !btn.disabled) btn.click(); };
+  show();
+}
+
+function wordQuestion(w) {
+  if (Math.random() < .5) return {
+    prompt: `<div class="label">Co znamená…</div><div class="q">${esc(w.no)}</div><button class="play" data-say="${esc(w.no)}">🔊</button>`,
+    answer: w.cz, wrong: distractors(w, 'cz'), wordId: w.id
+  };
+  return {
+    prompt: `<div class="label">Jak se norsky řekne…</div><div class="q">${esc(w.cz)}</div>`,
+    answer: w.no, wrong: distractors(w, 'no'), wordId: w.id, sayAfter: w.no
+  };
+}
+
+function renderQuiz(topic) {
+  const qs = sample(getPool(topic || S.sel), 10).map(wordQuestion);
+  mcGame({ title: 'Kvíz', questions: qs, again: '#quiz' + (topic ? '/' + topic : ''),
+    onEnd: (s, t) => { if (s === t && t >= 10) { S.flags.perfect = true; checkAch(); } } });
+}
+
+function renderListen(topic) {
+  const qs = sample(getPool(topic || S.sel), 8).map(w => ({
+    prompt: `<div class="label">Poslechni si a vyber význam</div>
+      <div class="row" style="justify-content:center;margin:14px 0"><button class="play big" data-say="${esc(w.no)}">🔊</button>
+      <button class="play" data-say="${esc(w.no)}" data-rate="0.55" title="Pomalu">🐢</button></div>`,
+    answer: w.cz, wrong: distractors(w, 'cz'), wordId: w.id,
+    onShow: () => later(() => speak(w.no), 300)
+  }));
+  mcGame({ title: 'Poslech', questions: qs, again: '#listen' + (topic ? '/' + topic : ''), xpPer: 12,
+    onEnd: (s, t) => { if (s === t) { S.flags.listenPerfect = true; checkAch(); } } });
+  if (!NO_VOICES.length) $('#fb').innerHTML = '<small>⚠️ Nemáš norský hlas, bude to znít divně. Návod je v <a href="#profile">Profilu</a>.</small>';
+}
+
+function renderSpokenQuiz() {
+  const qs = sample(SLANG, 8).map(s => {
+    const others = sample(SLANG.filter(x => x !== s), 3);
+    if (Math.random() < .5) return {
+      prompt: `<div class="label">Nor řekne hovorově:</div><div class="q" style="color:#ffe39a">${esc(s[1])}</div><button class="play" data-say="${esc(s[1])}">🔊</button><div class="muted" style="margin-top:8px">Jak se to řekne spisovně?</div>`,
+      answer: s[0], wrong: others.map(x => x[0]), sayAfter: s[0]
+    };
+    return {
+      prompt: `<div class="label">Co znamená:</div><div class="q" style="color:#ffe39a">${esc(s[1])}</div><button class="play" data-say="${esc(s[1])}">🔊</button>`,
+      answer: s[2], wrong: others.map(x => x[2])
+    };
+  });
+  mcGame({ title: 'Hovorově', questions: qs, again: '#spoken', xpPer: 12 });
+}
+
+/* ---------- Psaní ---------- */
+function renderWrite(topic) {
+  const items = sample(getPool(topic || S.sel), 10);
+  let i = 0, score = 0, xp = 0, answered = false, hinted = false;
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div></div>
+    <div class="card prompt"><div class="label">Napiš norsky</div><div class="q" id="q"></div><small class="muted">Člen (en/ei/et/å) psát nemusíš. Bez háčků to taky vezmu: aa = å, oe = ø, ae = æ.</small></div>
+    <div class="spacer"></div>
+    <input type="text" class="answer-input" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sem napiš odpověď…">
+    <div class="keys">${['æ', 'ø', 'å'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button class="btn" id="hint">💡 Nápověda</button><button class="btn primary" id="go">Zkontrolovat ↵</button></div>
+    <div class="feedback" id="fb"></div></div>`;
+  const inp = $('#inp');
+  $$('.keys button').forEach(b => b.onclick = () => {
+    const s = inp.selectionStart, e = inp.selectionEnd;
+    inp.value = inp.value.slice(0, s) + b.dataset.k + inp.value.slice(e);
+    inp.focus(); inp.setSelectionRange(s + 1, s + 1);
+  });
+  function show() {
+    if (i >= items.length) return showResult({ score, total: items.length, xp, again: '#write' + (topic ? '/' + topic : '') });
+    const w = items[i]; answered = false; hinted = false;
+    $('#q').textContent = w.cz; inp.value = ''; inp.className = 'answer-input'; inp.disabled = false; inp.focus();
+    $('#fb').innerHTML = ''; $('#fb').className = 'feedback';
+    $('#go').textContent = 'Zkontrolovat ↵';
+    $('#pb').style.width = (i / items.length * 100) + '%'; $('#cnt').textContent = `Psaní · ${i + 1} / ${items.length}`;
+  }
+  $('#hint').onclick = () => {
+    if (answered) return; hinted = true;
+    const ans = stripArtRaw(items[i].no.split('/')[0].trim());
+    $('#fb').className = 'feedback close'; $('#fb').textContent = `Začíná na: ${ans.slice(0, Math.max(1, Math.ceil(ans.length / 3)))}…`;
+  };
+  function check(e) {
+    if (answered) { i++; return show(); }
+    const w = items[i]; const r = checkTyped(inp.value, w);
+    answered = true; inp.disabled = true;
+    const sp = w.spoken ? `<br><small>💬 hovorově: ${esc(w.spoken)}</small>` : '';
+    if (r !== 'bad') {
+      score++; const g = hinted ? 5 : r === 'ok' ? 15 : 8; xp += g; addXP(g, e);
+      inp.className = 'answer-input ok';
+      $('#fb').className = 'feedback ' + (r === 'ok' ? 'ok' : 'close');
+      $('#fb').innerHTML = (r === 'ok' ? 'Riktig! ✅ ' : 'Skoro! Malý překlep 😉 Správně: ') + `<b>${esc(w.no)}</b>${sp}`;
+    } else {
+      inp.className = 'answer-input bad';
+      $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně: <b>${esc(w.no)}</b>${sp}`;
+    }
+    markWord(w.id, r !== 'bad');
+    speak(w.no);
+    $('#go').textContent = 'Další →'; $('#go').focus();
+  }
+  $('#go').onclick = check;
+  inp.onkeydown = e => { if (e.key === 'Enter') check(e); };
+  keyHandler = e => { if (e.key === 'Enter' && answered) { e.preventDefault(); check(e); } };
+  show();
+}
+
+/* ---------- Spojovačka ---------- */
+function renderMatch(topic) {
+  const seen = new Set(); const words = [];
+  for (const w of shuffle(getPool(topic || S.sel))) {
+    if (seen.has(w.cz) || seen.has(w.no) || w.no.length > 28) continue;
+    seen.add(w.cz); seen.add(w.no); words.push(w); if (words.length === 6) break;
+  }
+  const left = shuffle(words), right = shuffle(words);
+  let sel = null, found = 0, mistakes = 0;
+  const start = Date.now();
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><h2>🧩 Spojovačka</h2><div class="timer-big" id="tm">0.0 s</div></div>
+    <p class="muted">Spoj norské slovo s českým. ${S.best.match ? `Rekord: <b>${S.best.match.toFixed(1)} s</b>` : ''}</p>
+    <div class="match">
+      <div style="display:flex;flex-direction:column;gap:10px">${left.map(w => `<button class="tile" data-id="${w.id}" data-side="no">${esc(w.no)}</button>`).join('')}</div>
+      <div style="display:flex;flex-direction:column;gap:10px">${right.map(w => `<button class="tile" data-id="${w.id}" data-side="cz">${esc(w.cz)}</button>`).join('')}</div>
+    </div></div>`;
+  const tick = every(() => { const el = $('#tm'); if (el) el.textContent = ((Date.now() - start) / 1000).toFixed(1) + ' s'; }, 100);
+  $$('.tile').forEach(t => t.onclick = e => {
+    if (t.classList.contains('matched')) return;
+    if (t.dataset.side === 'no') speak(t.textContent);
+    if (!sel) { sel = t; t.classList.add('sel'); return; }
+    if (sel === t) { t.classList.remove('sel'); sel = null; return; }
+    if (sel.dataset.side === t.dataset.side) { sel.classList.remove('sel'); sel = t; t.classList.add('sel'); return; }
+    const a = sel, b = t; sel = null; a.classList.remove('sel');
+    if (a.dataset.id === b.dataset.id) {
+      a.classList.add('matched'); b.classList.add('matched'); found++;
+      markWord(a.dataset.id, true); addXP(5, e);
+      later(() => { a.classList.add('done'); b.classList.add('done'); }, 400);
+      if (found === words.length) {
+        clearInterval(tick);
+        const time = (Date.now() - start) / 1000;
+        const rec = !S.best.match || time < S.best.match;
+        if (rec) S.best.match = time;
+        const bonus = time < 25 ? 20 : time < 40 ? 10 : 5; addXP(bonus); save(); checkAch();
+        later(() => showResult({ score: found, total: words.length, xp: found * 5 + bonus, again: '#match' + (topic ? '/' + topic : ''),
+          extra: `<p>Čas: <b>${time.toFixed(1)} s</b> ${rec ? '🏆 Nový rekord!' : ''} · chyb: ${mistakes}</p>` }), 500);
+      }
+    } else {
+      mistakes++; a.classList.add('wrong'); b.classList.add('wrong');
+      later(() => { a.classList.remove('wrong'); b.classList.remove('wrong'); }, 400);
+    }
+  });
+}
+
+/* ---------- Skládání vět ---------- */
+const PROPER = new Set(['Anna', 'Oslo', 'Tsjekkia', 'Norge', 'Bergen']);
+const tokens = s => s.replace(/[.?!]$/, '').split(' ');
+function renderBuild() {
+  const items = sample(SENTENCES, 5);
+  let i = 0, score = 0, xp = 0;
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div></div>
+    <div class="card prompt"><div class="label">Slož norsky</div><div class="q" id="q" style="font-size:1.6rem"></div></div>
+    <div class="build-line" id="line"></div>
+    <div class="word-bank" id="bank"></div>
+    <div class="spacer"></div>
+    <div class="row" style="justify-content:center"><button class="btn" id="clr">↩️ Vymazat</button><button class="btn primary" id="go">Zkontrolovat</button></div>
+    <div class="feedback" id="fb"></div>
+    <p class="muted center"><small>💡 Pamatuj: sloveso je vždycky na 2. místě!</small></p></div>`;
+  let answer = [], chips = [], done = false;
+  function show() {
+    if (i >= items.length) {
+      S.flags.sentences = (S.flags.sentences || 0) + score; save(); checkAch();
+      return showResult({ score, total: items.length, xp, again: '#build' });
+    }
+    const [no, cz] = items[i]; done = false; answer = [];
+    const tk = tokens(no).map((t, k) => (k === 0 && !PROPER.has(t)) ? t.toLowerCase() : t);
+    do { chips = shuffle(tk.map((t, k) => ({ t, k }))); } while (chips.length > 1 && chips.every((c, k) => c.k === k));
+    $('#q').textContent = cz; $('#fb').textContent = ''; $('#line').className = 'build-line';
+    $('#go').textContent = 'Zkontrolovat';
+    $('#pb').style.width = (i / items.length * 100) + '%'; $('#cnt').textContent = `Věty · ${i + 1} / ${items.length}`;
+    draw();
+  }
+  function draw() {
+    $('#bank').innerHTML = chips.map((c, k) => `<button class="chip ${answer.includes(k) ? 'used' : ''}" data-k="${k}">${esc(c.t)}</button>`).join('');
+    $('#line').innerHTML = answer.map((k, pos) => `<button class="chip" data-pos="${pos}">${esc(chips[k].t)}</button>`).join('') || '<span class="muted">Klikej na slova dole…</span>';
+    $$('#bank .chip').forEach(b => b.onclick = () => { if (done) return; answer.push(+b.dataset.k); speak(chips[+b.dataset.k].t); draw(); });
+    $$('#line .chip').forEach(b => b.onclick = () => { if (done) return; answer.splice(+b.dataset.pos, 1); draw(); });
+  }
+  $('#clr').onclick = () => { if (!done) { answer = []; draw(); } };
+  $('#go').onclick = e => {
+    if (done) { i++; return show(); }
+    if (answer.length < chips.length) { $('#fb').className = 'feedback close'; $('#fb').textContent = 'Použij všechna slova 🙂'; return; }
+    const [no, , alts = []] = items[i];
+    const mine = answer.map(k => chips[k].t).join(' ').toLowerCase();
+    const okList = [no, ...alts].map(s => tokens(s).join(' ').toLowerCase());
+    done = true;
+    if (okList.includes(mine)) {
+      score++; xp += 15; addXP(15, e);
+      $('#line').className = 'build-line ok'; $('#fb').className = 'feedback ok'; $('#fb').innerHTML = `Perfekt! ✅ <b>${esc(no)}</b>`;
+    } else {
+      $('#line').className = 'build-line bad'; $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně: <b>${esc(no)}</b>`;
+    }
+    speak(no); $('#go').textContent = 'Další →';
+  };
+  show();
+}
+
+/* ---------- Bleskovka ---------- */
+function renderBlitz() {
+  const pool = getPool().filter(w => w.cz.length < 40);
+  let score = 0, combo = 0, xp = 0, left = 60, running = false;
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="timer-big" id="tm">60</div><div><b id="sc">0</b> bodů</div><div class="combo" id="combo"></div></div>
+    <div class="card prompt" id="prompt"><div class="q">⚡ Bleskovka</div><p class="muted">60 sekund. Co znamená norské slovo? Každá správná odpověď = bod. Kombo 5+ = dvojnásobné XP!<br>Rekord: <b>${S.best.blitz}</b></p>
+    <button class="btn primary" id="start">Start!</button></div>
+    <div class="options" id="opts"></div></div>`;
+  function next() {
+    if (!running) return;
+    const w = pool[Math.random() * pool.length | 0];
+    $('#prompt').innerHTML = `<div class="q">${esc(w.no)}</div>`;
+    const opts = shuffle([w.cz, ...distractors(w, 'cz')]);
+    $('#opts').innerHTML = opts.map((o, k) => `<button class="opt" data-o="${esc(o)}">${k + 1}. ${esc(o)}</button>`).join('');
+    $$('.opt').forEach(b => b.onclick = () => {
+      if (!running) return;
+      $$('.opt').forEach(x => x.disabled = true);
+      if (b.dataset.o === w.cz) {
+        score++; combo++; xp += combo >= 5 ? 4 : 2; markWord(w.id, true);
+        b.classList.add('correct');
+      } else {
+        combo = 0; b.classList.add('wrong'); markWord(w.id, false);
+        const g = $('.game'); g.classList.remove('flash-red'); void g.offsetWidth; g.classList.add('flash-red');
+      }
+      $('#sc').textContent = score; $('#combo').textContent = combo >= 2 ? `🔥 x${combo}` : '';
+      later(next, 200);
+    });
+  }
+  $('#start').onclick = () => {
+    running = true; next();
+    every(() => {
+      left--; $('#tm').textContent = left;
+      if (left <= 0) {
+        running = false; clearAll();
+        const rec = score > S.best.blitz; if (rec) S.best.blitz = score;
+        addXP(xp); save(); checkAch();
+        showResult({ score, total: 0, xp, again: '#blitz', extra: `<p>${rec ? '🏆 Nový rekord!' : `Rekord: ${S.best.blitz}`}</p>` });
+      }
+    }, 1000);
+  };
+  keyHandler = e => { const b = $$('.opt')[+e.key - 1]; if (b && !b.disabled) b.click(); };
+}
+
+/* ---------- Hovorová norština ---------- */
+function renderSlang() {
+  if (!S.flags.slang) { S.flags.slang = true; addXP(5); }
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">💬</div><div><h1>Jak mluví Norové doopravdy</h1><p class="muted">Ve škole tě naučí bokmål. Na ulici ale uslyšíš tohle.</p></div></div>
+    <div class="card info">
+      <h3>🤔 Proč se mluvená norština liší od psané?</h3>
+      <p>Norové mluví <b>nářečím</b> – v televizi, v parlamentu, všude. Neexistuje jedna „správná“ výslovnost.
+      Píše se většinou <b>bokmål</b>, ale v řeči se slova zkracují, slévají a mění. Tady najdeš nejčastější tvary hlavně z okolí Osla (<i>østlandsk</i>), kterým rozumí každý.</p>
+      <a class="btn small aur" href="#spoken">😎 Otestuj se: Spisovně × hovorově</a>
+    </div>
+    <h3 class="section-title">Spisovně → hovorově</h3>
+    <div class="grid2" style="margin-top:0">${SLANG.map(s => `
+      <div class="card slang-card">
+        <div class="formal"><span class="say">${esc(s[0])}</span></div>
+        <div class="arrow">→</div>
+        <div class="sp" data-say="${esc(s[1])}" style="cursor:pointer">🔊 ${esc(s[1])}</div>
+        <div class="cz">${esc(s[2])}${s[3] ? `<br><small>💡 ${esc(s[3])}</small>` : ''}</div>
+      </div>`).join('')}</div>
+    <h3 class="section-title">Citoslovce a výplňová slova</h3>
+    <div class="chips-wrap">${INTERJ.map(x => `<div class="interj" data-say="${esc(x[2])}"><b>${esc(x[0])}</b> – ${esc(x[1])}<small>„${esc(x[2])}“ 🔊</small></div>`).join('')}</div>
+    <h3 class="section-title">Nářečí (zjednodušeně)</h3>
+    <div class="card table-wrap"><table>
+      <tr>${DIALECTS.head.map(h => `<th>${h}</th>`).join('')}</tr>
+      ${DIALECTS.rows.map(r => `<tr>${r.map((c, k) => `<td>${k ? `<span class="say">${esc(c)}</span>` : `<b>${esc(c)}</b>`}</td>`).join('')}</tr>`).join('')}
+    </table><small>Na západě a severu začínají otázky na <b>k-</b> (ka, kem, kor) místo <b>hv-</b>. Podle toho hned poznáš, odkud kdo je!</small></div>`;
+}
+
+/* ---------- Gramatika ---------- */
+function renderGrammar() {
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">📐</div><div><h1>Gramatika bez bolení hlavy</h1><p class="muted">Norská gramatika je k začátečníkům laskavá. Klikni na zelená slova a poslechni si je.</p></div></div>
+    ${GRAMMAR.map((g, k) => `<details class="card" ${k === 0 ? 'open' : ''}><summary>${g.title}</summary>${g.html}</details>`).join('')}
+    <div class="row"><a class="btn primary" href="#build">🧱 Procvičit slovosled ve větách</a></div>`;
+}
+
+/* ---------- Výslovnost ---------- */
+function renderPron() {
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">👄</div><div><h1>Výslovnost</h1><p class="muted">Norština se nečte, jak se píše – ale pravidla jsou jasná. Klikni na příklady.</p></div></div>
+    <div class="card info"><p>🎵 Norština zní „zpěvně“, protože má melodii. Neboj se přehánět – zní to pak víc norsky!
+    Hlas v aplikaci pochází z tvého prohlížeče. ${NO_VOICES.length ? '✅ Norský hlas máš.' : '⚠️ Norský hlas zatím nemáš – návod je v <a href="#profile">Profilu</a>.'}</p></div>
+    <div class="grid" style="margin-top:14px">${PRON.map(p => `
+      <div class="card pron-card"><div class="sym">${esc(p[0])}</div><div>${esc(p[1])}</div>
+      <div class="ex">${p[2].map(e => `<button data-say="${esc(e[0])}">🔊 ${esc(e[0])}<small>${esc(e[1])}</small></button>`).join('')}</div></div>`).join('')}</div>`;
+}
+
+/* ---------- Kultura ---------- */
+function renderCulture() {
+  if (!S.flags.culture) { S.flags.culture = true; addXP(5); }
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">🏔️</div><div><h1>Norsko a Norové</h1><p class="muted">Jazyk je i kultura. Tohle tě učebnice nenaučí.</p></div></div>
+    <div class="grid2" style="margin-top:0">${CULTURE.map(c => `
+      <div class="card culture-card"><div class="row"><span class="emoji">${c.icon}</span><div><h3 style="margin:0">${esc(c.title)}</h3>
+      <div class="no say">${esc(c.no)}</div></div></div><p>${esc(c.text)}</p></div>`).join('')}</div>
+    <h3 class="section-title">Doporučené zdroje</h3>
+    <div class="grid2" style="margin-top:0">${RESOURCES.map(r => `<a class="card topic-card" href="${r[1]}" target="_blank" rel="noopener"><h3>🔗 ${esc(r[0])}</h3><small>${esc(r[2])}</small></a>`).join('')}</div>`;
+}
+
+/* ---------- Profil ---------- */
+function renderProfile() {
+  const L = levelInfo(S.xp);
+  const boxes = [0, 1, 2, 3, 4, 5].map(b => b === 0 ? ALL.length - Object.keys(S.words).length : Object.values(S.words).filter(w => w.box === b).length);
+  const mx = Math.max(1, ...boxes);
+  const labels = ['nové', 'učím se', 'úr. 2', 'úr. 3', 'úr. 4', 'umím'];
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">${L.icon}</div><div><h1>${L.name}</h1><p class="muted">${S.xp} XP · 🔥 ${currentStreak()} dní · spojovačka: ${S.best.match ? S.best.match.toFixed(1) + ' s' : '—'} · bleskovka: ${S.best.blitz}</p></div></div>
+    <div class="grid2" style="margin-top:0">
+      <div class="card"><h3>📊 Jak umíš slovíčka</h3>
+        <div class="boxes">${boxes.map((n, b) => `<div><i style="height:${n / mx * 80}%"></i>${n}<br>${labels[b]}</div>`).join('')}</div></div>
+      <div class="card"><h3>⚙️ Nastavení</h3>
+        <p><label>Denní cíl: <select id="goal">${[20, 30, 50, 100].map(g => `<option ${S.goal === g ? 'selected' : ''} value="${g}">${g} XP</option>`).join('')}</select></label></p>
+        <p><label>Hlas: <select id="voice">${NO_VOICES.length ? NO_VOICES.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('') : '<option>— žádný norský hlas —</option>'}</select></label>
+        <button class="btn small" data-say="Hei! Jeg heter Trolli, og jeg snakker norsk.">▶️ Test</button></p>
+        <p><label>Rychlost řeči: <input type="range" id="rate" min="0.5" max="1.2" step="0.05" value="${S.rate}"> <span id="rv">${S.rate}</span></label></p>
+        <p><label><input type="checkbox" id="auto" ${S.autoSpeak ? 'checked' : ''}> Automaticky přehrávat slova ve cvičeních</label></p>
+        <button class="btn small" id="reset" style="border-color:var(--red)">🗑️ Smazat můj postup</button>
+      </div>
+    </div>
+    ${NO_VOICES.length ? '' : `<div class="card info" style="margin-top:14px"><h3>🔊 Jak získat norský hlas</h3>
+      <ul><li><b>Nejjednodušší:</b> otevři aplikaci v <b>Microsoft Edge</b> – má kvalitní norské hlasy zdarma.</li>
+      <li><b>Windows:</b> Nastavení → Čas a jazyk → Řeč → Přidat hlasy → Norština (bokmål). Pak restartuj prohlížeč.</li>
+      <li><b>Android:</b> Nastavení → Převod textu na řeč → Google → nainstalovat norštinu.</li>
+      <li><b>iPhone / Mac:</b> Nastavení → Zpřístupnění → Předčítání → Hlasy → Norština.</li></ul></div>`}
+    <h3 class="section-title">Odznaky (${S.ach.length} / ${ACH.length})</h3>
+    <div class="grid">${ACH.map(a => `<div class="card ach ${S.ach.includes(a.id) ? 'got' : ''}"><div class="emoji">${a.icon}</div><b>${a.name}</b><br><small>${a.desc}</small></div>`).join('')}</div>`;
+  $('#goal').onchange = e => { S.goal = +e.target.value; save(); };
+  $('#voice').onchange = e => { S.voice = e.target.value; save(); };
+  $('#rate').oninput = e => { S.rate = +e.target.value; $('#rv').textContent = S.rate; save(); };
+  $('#auto').onchange = e => { S.autoSpeak = e.target.checked; save(); };
+  $('#reset').onclick = () => {
+    if (confirm('Opravdu smazat všechen postup, XP a odznaky? Nejde to vrátit.')) {
+      localStorage.removeItem(KEY); S = structuredClone(DEF); updatePill(); router(); toast('Postup smazán. Začínáme znovu! 🌱');
+    }
+  };
+}
+
+/* ---------- Start ---------- */
+updatePill();
+router();
+// Hlasy se v některých prohlížečích načtou se zpožděním – překresli stránky, které je ukazují.
+setTimeout(() => { loadVoices(); if (['profile', 'pron'].includes(currentRoute())) router(); }, 800);

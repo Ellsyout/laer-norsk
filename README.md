@@ -1,0 +1,29 @@
+# 🇳🇴 Lær norsk – norština od nuly
+
+Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od začátku.
+
+## Co v ní je
+- **25 lekcí, přes 430 slovíček a frází**: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
+- **Výslovnost** s ukázkami (å, ø, æ, kj, skj…)
+- **Hovorová norština**: zkratky, slang, citoslovce a tabulka nářečí
+- **Gramatika** v 8 krátkých lekcích
+- **Cvičení**: kartičky s chytrým opakováním, kvíz, psaní, poslech, spojovačka na čas, skládání vět, spisovně × hovorově, Bleskovka
+- XP, úrovně, série dní, denní cíl a odznaky; postup se ukládá v prohlížeči
+- Kultura: koselig, dugnad, hytte, 17. mai…
+
+Výslovnost přehrává hlas zabudovaný v prohlížeči (Web Speech API). Nejlépe zní v **Microsoft Edge**, který má norské hlasy zdarma.
+
+## Spuštění
+Stačí otevřít `index.html` v prohlížeči. Nepotřebuje server ani instalaci.
+
+## Zveřejnění na GitHub Pages
+1. Na GitHubu vytvoř nový repozitář (např. `laer-norsk`).
+2. Nahraj do něj všechny soubory (`index.html`, složky `css` a `js`).
+3. V repozitáři otevři **Settings → Pages**, jako *Source* zvol **Deploy from a branch**, větev `main` a složku `/ (root)`.
+4. Za minutu bude aplikace na `https://<tvoje-jmeno>.github.io/laer-norsk/`.
+
+## Přidání slovíček
+Všechna data jsou v `js/data.js`. Každé slovíčko vypadá takhle:
+```js
+["et hus", "dům", "hús", "hovorový tvar", "poznámka"]
+```
