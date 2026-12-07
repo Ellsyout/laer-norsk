@@ -98,7 +98,9 @@ const ACH = [
   { id: 'builder', icon: '🧱', name: 'Stavitelka vět', desc: 'Slož 10 vět', test: () => (S.flags.sentences || 0) >= 10 },
   { id: 'slang', icon: '😎', name: 'Mluvíš jako Nor', desc: 'Otevři Hovorovou norštinu', test: () => S.flags.slang },
   { id: 'culture', icon: '🏔️', name: 'Kulturní typ', desc: 'Navštiv Kulturu', test: () => S.flags.culture },
-  { id: 'listen', icon: '👂', name: 'Dobré ucho', desc: 'Poslech 8/8', test: () => S.flags.listenPerfect }
+  { id: 'listen', icon: '👂', name: 'Dobré ucho', desc: 'Poslech 8/8', test: () => S.flags.listenPerfect },
+  { id: 'goat', icon: '🐐', name: 'Ochránkyně kozlů', desc: 'Zachraň 5 kozlů před trollem', test: () => (S.flags.goats || 0) >= 5 },
+  { id: 'tf', icon: '⚖️', name: 'Detektor lží', desc: 'Pravda, nebo lež: 20+ bodů', test: () => (S.best.tf || 0) >= 20 }
 ];
 function checkAch() {
   ACH.forEach(a => {
@@ -236,9 +238,10 @@ const routes = {
   home: renderHome, topics: renderTopics, topic: renderTopic, practice: renderPractice,
   flash: renderFlash, quiz: renderQuiz, write: renderWrite, listen: renderListen, match: renderMatch,
   build: renderBuild, spoken: renderSpokenQuiz, blitz: renderBlitz,
+  gap: renderGap, order: renderOrder, gender: renderGender, tf: renderTF, dict: t => renderWrite(t, 'dict'), troll: renderTroll,
   slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile
 };
-const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz'];
+const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll'];
 function currentRoute() { const r = (location.hash.slice(1) || 'home').split('/')[0]; return routes[r] ? r : 'home'; }
 function router() {
   clearAll();
@@ -363,6 +366,8 @@ function renderTopic(id) {
       <a class="btn" href="#write/${id}">✍️ Psaní</a>
       <a class="btn" href="#listen/${id}">👂 Poslech</a>
       <a class="btn" href="#match/${id}">🧩 Spojovačka</a>
+      <a class="btn" href="#dict/${id}">🎧 Diktát</a>
+      <a class="btn" href="#gender/${id}">🏷️ Člen</a>
     </div>
     <p class="muted">💬 <span style="color:#ffe39a">Žluté štítky</span> ukazují, jak se to řekne v běžné řeči. 🗣️ Výslovnost je přibližná, psaná česky – vždycky si to i poslechni.</p>
     <div class="word-list">${ws.map(wordRow).join('')}</div>`;
@@ -377,7 +382,13 @@ const EXERCISES = [
   ['match', '🧩', 'Spojovačka', 'Spoj dvojice na čas. Překonej svůj rekord!'],
   ['build', '🧱', 'Skládání vět', 'Poskládej norskou větu ze slov.'],
   ['spoken', '😎', 'Spisovně × hovorově', 'Poznáš, co Nor říká, když mluví po svém?'],
-  ['blitz', '⚡', 'Bleskovka', '60 sekund, co nejvíc správně. Kombo násobí XP!']
+  ['blitz', '⚡', 'Bleskovka', '60 sekund, co nejvíc správně. Kombo násobí XP!'],
+  ['gap', '🕳️', 'Doplň větu', 'Které slovo ve větě chybí?'],
+  ['order', '🔀', 'Slovosled', 'Která věta je správně? Trénuj pravidlo V2.'],
+  ['gender', '🏷️', 'Člen en / ei / et', 'Hádej rod podstatných jmen.'],
+  ['tf', '⚖️', 'Pravda, nebo lež?', '45 sekund – sedí překlad, nebo ne?'],
+  ['dict', '🎧', 'Diktát', 'Poslechni si slovo a napiš ho.'],
+  ['troll', '🐐', 'Kozel a troll', 'Šibenice podle norské pohádky. Zachraň kozla!']
 ];
 function renderPractice() {
   app.innerHTML = `
@@ -489,20 +500,21 @@ function mcGame({ title, questions, again, xpPer = 10, onEnd }) {
     $('#cnt').textContent = `${title} · ${i + 1} / ${questions.length}`;
     $('#prompt').innerHTML = q.prompt;
     $('#fb').textContent = ''; $('#fb').className = 'feedback';
-    const opts = shuffle([q.answer, ...q.wrong]);
+    const opts = q.fixed ? q.options : shuffle([q.answer, ...q.wrong]);
     $('#opts').innerHTML = opts.map((o, k) => `<button class="opt" data-o="${esc(o)}">${k + 1}. ${esc(o)}</button>`).join('');
     $$('.opt').forEach(b => b.onclick = e => pick(b, e));
     if (q.onShow) q.onShow();
   }
   function pick(b, e) {
-    const q = questions[i]; const ok = b.dataset.o === q.answer;
+    const q = questions[i]; const ok = b.dataset.o === q.answer || (q.alsoOk || []).includes(b.dataset.o);
     $$('.opt').forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
+    const explain = q.explain ? `<br><small>${q.explain}</small>` : '';
     if (ok) {
       combo++; score++; const g = xpPer + (combo >= 3 ? 5 : 0); xp += g; addXP(g, e);
-      $('#fb').className = 'feedback ok'; $('#fb').textContent = ['Riktig! ✅', 'Flott! 🌟', 'Supert! 🎉', 'Bra! 👍'][Math.random() * 4 | 0];
+      $('#fb').className = 'feedback ok'; $('#fb').innerHTML = ['Riktig! ✅', 'Flott! 🌟', 'Supert! 🎉', 'Bra! 👍'][Math.random() * 4 | 0] + explain;
     } else {
       combo = 0; b.classList.add('wrong');
-      $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně je: <b>${esc(q.answer)}</b>`;
+      $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně je: <b>${esc(q.answer)}</b>` + explain;
     }
     $('#combo').textContent = combo >= 2 ? `🔥 x${combo}` : '';
     if (q.wordId) markWord(q.wordId, ok);
@@ -559,12 +571,19 @@ function renderSpokenQuiz() {
 }
 
 /* ---------- Psaní ---------- */
-function renderWrite(topic) {
-  const items = sample(getPool(topic || S.sel), 10);
+function renderWrite(topic, mode = 'write') {
+  const dict = mode === 'dict';
+  let pool = getPool(topic || S.sel);
+  if (dict) { const short = pool.filter(w => w.no.length <= 22); if (short.length >= 6) pool = short; }
+  const items = sample(pool, 10);
+  const name = dict ? 'Diktát' : 'Psaní';
   let i = 0, score = 0, xp = 0, answered = false, hinted = false;
   app.innerHTML = `<div class="game">${back()}
     <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div></div>
-    <div class="card prompt"><div class="label">Napiš norsky</div><div class="q" id="q"></div><small class="muted">Člen (en/ei/et/å) psát nemusíš. Bez háčků to taky vezmu: aa = å, oe = ø, ae = æ.</small></div>
+    <div class="card prompt"><div class="label">${dict ? 'Poslechni si a napiš, co slyšíš' : 'Napiš norsky'}</div>
+    ${dict ? `<div class="row" style="justify-content:center;margin:12px 0"><button class="play big" id="say1">🔊</button><button class="play" id="say2" title="Pomalu">🐢</button></div>` : ''}
+    <div class="q" id="q"></div><small class="muted">Člen (en/ei/et/å) psát nemusíš. Bez háčků to taky vezmu: aa = å, oe = ø, ae = æ.</small>
+    ${dict && !NO_VOICES.length ? '<br><small>⚠️ Nemáš norský hlas, diktát bude znít divně. Návod je v <a href="#profile">Profilu</a>.</small>' : ''}</div>
     <div class="spacer"></div>
     <input type="text" class="answer-input" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sem napiš odpověď…">
     <div class="keys">${['æ', 'ø', 'å'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
@@ -577,12 +596,17 @@ function renderWrite(topic) {
     inp.focus(); inp.setSelectionRange(s + 1, s + 1);
   });
   function show() {
-    if (i >= items.length) return showResult({ score, total: items.length, xp, again: '#write' + (topic ? '/' + topic : '') });
+    if (i >= items.length) return showResult({ score, total: items.length, xp, again: '#' + mode + (topic ? '/' + topic : '') });
     const w = items[i]; answered = false; hinted = false;
-    $('#q').textContent = w.cz; inp.value = ''; inp.className = 'answer-input'; inp.disabled = false; inp.focus();
+    $('#q').textContent = dict ? '' : w.cz; inp.value = '';
+    if (dict) later(() => speak(w.no), 300); inp.className = 'answer-input'; inp.disabled = false; inp.focus();
     $('#fb').innerHTML = ''; $('#fb').className = 'feedback';
     $('#go').textContent = 'Zkontrolovat ↵';
-    $('#pb').style.width = (i / items.length * 100) + '%'; $('#cnt').textContent = `Psaní · ${i + 1} / ${items.length}`;
+    $('#pb').style.width = (i / items.length * 100) + '%'; $('#cnt').textContent = `${name} · ${i + 1} / ${items.length}`;
+  }
+  if (dict) {
+    $('#say1').onclick = () => speak(items[i].no);
+    $('#say2').onclick = () => speak(items[i].no, 0.55);
   }
   $('#hint').onclick = () => {
     if (answered) return; hinted = true;
@@ -604,6 +628,7 @@ function renderWrite(topic) {
       $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně: <b>${esc(w.no)}</b>${sp}`;
     }
     markWord(w.id, r !== 'bad');
+    if (dict) $('#q').textContent = w.cz;
     speak(w.no);
     $('#go').textContent = 'Další →'; $('#go').focus();
   }
@@ -754,6 +779,165 @@ function renderBlitz() {
     }, 1000);
   };
   keyHandler = e => { const b = $$('.opt')[+e.key - 1]; if (b && !b.disabled) b.click(); };
+}
+
+/* ---------- Doplň větu ---------- */
+function renderGap() {
+  const allTok = [...new Set(SENTENCES.flatMap(s => tokens(s[0]).filter(t => !PROPER.has(t)).map(t => t.toLowerCase())))];
+  const qs = sample(SENTENCES, 8).map(([no, cz]) => {
+    const tk = tokens(no);
+    const cand = tk.map((t, k) => k).filter(k => !PROPER.has(tk[k]) && tk[k].length > 1);
+    const k = cand.length ? cand[Math.random() * cand.length | 0] : 0;
+    const ans = tk[k].toLowerCase();
+    const shown = tk.map((t, j) => j === k ? '<span class="gap">_____</span>' : esc(t)).join(' ') + esc(no.slice(-1));
+    return {
+      prompt: `<div class="label">Doplň chybějící slovo</div><div class="q" style="font-size:1.5rem">${shown}</div><div class="muted">${esc(cz)}</div>`,
+      answer: ans, wrong: sample(allTok.filter(t => t !== ans), 3), sayAfter: no
+    };
+  });
+  mcGame({ title: 'Doplň větu', questions: qs, again: '#gap', xpPer: 12 });
+}
+
+/* ---------- Slovosled (která věta je správně) ---------- */
+function capSentence(tk) {
+  const t = tk.map(x => PROPER.has(x) ? x : x.toLowerCase());
+  t[0] = t[0][0].toUpperCase() + t[0].slice(1);
+  return t.join(' ');
+}
+function renderOrder() {
+  const pool = SENTENCES.filter(s => s[0].endsWith('.') && tokens(s[0]).length >= 3);
+  const qs = sample(pool, 8).map(([no, cz, alts = []]) => {
+    const tk = tokens(no), end = no.slice(-1), n = tk.length;
+    const okSet = new Set([no, ...alts].map(s => capSentence(tokens(s)).toLowerCase()));
+    const sw = (a, b) => { const t = [...tk]; [t[a], t[b]] = [t[b], t[a]]; return t; };
+    const mv = (from, to) => { const t = [...tk]; const [x] = t.splice(from, 1); t.splice(to, 0, x); return t; };
+    const vars = [];
+    [sw(0, 1), sw(1, 2), mv(1, n - 1), mv(0, n - 1), sw(n - 2, n - 1)].forEach(t => {
+      const s = capSentence(t);
+      if (!okSet.has(s.toLowerCase()) && !vars.includes(s)) vars.push(s);
+    });
+    return {
+      prompt: `<div class="label">Která věta je správně?</div><div class="q" style="font-size:1.4rem">${esc(cz)}</div><small class="muted">Pamatuj: sloveso na 2. místě, „ikke“ hned za slovesem.</small>`,
+      answer: capSentence(tk) + end, wrong: sample(vars, 3).map(s => s + end), sayAfter: no
+    };
+  });
+  mcGame({ title: 'Slovosled', questions: qs, again: '#order', xpPer: 12 });
+}
+
+/* ---------- Člen en / ei / et ---------- */
+const hasArt = w => /^(en|ei|et) /.test(w.no);
+function renderGender(topic) {
+  let pool = getPool(topic || S.sel).filter(hasArt);
+  if (pool.length < 6) pool = ALL.filter(hasArt);
+  const qs = sample(pool, 10).map(w => {
+    const art = w.no.split(' ')[0], noun = w.no.slice(art.length + 1);
+    return {
+      prompt: `<div class="label">Který člen patří ke slovu?</div><div class="q">___ ${esc(noun)}</div><div class="muted">${esc(w.cz)}</div>`,
+      fixed: true, options: ['en', 'ei', 'et'], answer: art, wrong: [], alsoOk: art === 'ei' ? ['en'] : [],
+      explain: `<b>${esc(w.no)}</b>${art === 'ei' ? ' – ženský rod; v bokmål smíš napsat i „en“.' : art === 'et' ? ' – střední rod.' : ' – mužský rod.'}`,
+      sayAfter: w.no, wordId: w.id
+    };
+  });
+  mcGame({ title: 'Člen', questions: qs, again: '#gender' + (topic ? '/' + topic : '') });
+}
+
+/* ---------- Pravda, nebo lež? ---------- */
+function renderTF() {
+  const pool = getPool().filter(w => !isSentence(w));
+  let score = 0, wrongN = 0, left = 45, running = false, cur = null, xp = 0;
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="timer-big" id="tm">45</div><div><b id="sc">0</b> správně · <span id="wr">0</span> chyb</div></div>
+    <div class="card prompt" id="prompt"><div class="q">⚖️ Pravda, nebo lež?</div>
+      <p class="muted">Sedí překlad? Máš 45 sekund. Klávesy: ← lež, → pravda.<br>Rekord: <b>${S.best.tf || 0}</b></p>
+      <button class="btn primary" id="start">Start!</button></div>
+    <div class="row" style="justify-content:center;gap:16px;margin-top:14px" id="tfb"></div>
+    <div class="feedback" id="fb"></div></div>`;
+  function next() {
+    const w = pool[Math.random() * pool.length | 0];
+    const truth = Math.random() < .5;
+    cur = { w, truth };
+    $('#prompt').innerHTML = `<div class="q">${esc(w.no)}</div><div style="font-size:1.5rem">= ${esc(truth ? w.cz : distractors(w, 'cz', 1)[0])} ?</div>`;
+  }
+  function answer(v) {
+    if (!running) return;
+    const ok = v === cur.truth;
+    if (ok) { score++; xp += 2; $('#fb').className = 'feedback ok'; $('#fb').textContent = '✓'; }
+    else {
+      wrongN++; $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `${esc(cur.w.no)} = <b>${esc(cur.w.cz)}</b>`;
+      const g = $('.game'); g.classList.remove('flash-red'); void g.offsetWidth; g.classList.add('flash-red');
+    }
+    markWord(cur.w.id, ok);
+    $('#sc').textContent = score; $('#wr').textContent = wrongN;
+    next();
+  }
+  $('#start').onclick = () => {
+    running = true;
+    $('#tfb').innerHTML = `<button class="btn tf-btn" id="lie">❌ Lež</button><button class="btn aur tf-btn" id="truth">✅ Pravda</button>`;
+    $('#lie').onclick = () => answer(false); $('#truth').onclick = () => answer(true);
+    next();
+    every(() => {
+      left--; $('#tm').textContent = left;
+      if (left <= 0) {
+        running = false; clearAll();
+        const rec = score > (S.best.tf || 0); if (rec) S.best.tf = score;
+        addXP(xp); save(); checkAch();
+        showResult({ score, total: score + wrongN, xp, again: '#tf', extra: `<p>${rec ? '🏆 Nový rekord!' : `Rekord: ${S.best.tf}`}</p>` });
+      }
+    }, 1000);
+  };
+  keyHandler = e => { if (e.key === 'ArrowLeft') answer(false); else if (e.key === 'ArrowRight') answer(true); };
+}
+
+/* ---------- Kozel a troll (šibenice) ---------- */
+function renderTroll() {
+  const LETTERS = 'abcdefghijklmnopqrstuvwxyzæøå'.split('');
+  const MAX = 7;
+  const pool = getPool().filter(w => !isSentence(w))
+    .map(w => ({ w, word: stripArtRaw(w.no.split('/')[0].trim()).toLowerCase() }))
+    .filter(x => /^[a-zæøå -]{3,14}$/.test(x.word));
+  let saved = 0;
+  function newRound() {
+    const { w, word } = pool[Math.random() * pool.length | 0];
+    const guessed = new Set(); let miss = 0, over = false;
+    app.innerHTML = `<div class="game">${back()}
+      <div class="game-top"><h2>🐐 Kozel a troll</h2><div>Zachráněno: <b>${saved}</b></div></div>
+      <p class="muted">Podle norské pohádky <i>De tre bukkene Bruse</i>: uhodni slovo dřív, než troll dojde ke kozlovi!<br>Nápověda: <b>${esc(w.cz)}</b></p>
+      <div class="bridge"><div class="troll" id="troll">${TROLL}</div><div class="goat">🐐</div></div>
+      <div class="hang-word" id="hw"></div>
+      <div class="letters">${LETTERS.map(l => `<button data-l="${l}">${l}</button>`).join('')}</div>
+      <div class="feedback" id="fb"></div>
+      <div class="row" style="justify-content:center" id="nx"></div></div>`;
+    const draw = () => {
+      $('#hw').innerHTML = [...word].map(c => (c === ' ' || c === '-') ? `<span class="sp">${c === '-' ? '-' : ''}</span>` : `<span>${guessed.has(c) ? c : ''}</span>`).join('');
+      $('#troll').style.left = (miss / MAX * 70) + '%';
+    };
+    const end = () => {
+      $('#nx').innerHTML = `<button class="btn primary" id="nxb">Další slovo →</button>`;
+      $('#nxb').onclick = newRound; $('#nxb').focus();
+    };
+    function guess(l) {
+      if (over || guessed.has(l)) return;
+      guessed.add(l);
+      const b = $(`.letters [data-l="${l}"]`); b.disabled = true;
+      if (word.includes(l)) b.classList.add('hit'); else { miss++; b.classList.add('miss'); }
+      draw();
+      if ([...word].every(c => c === ' ' || c === '-' || guessed.has(c))) {
+        over = true; saved++; addXP(10, { target: b }); markWord(w.id, true);
+        S.flags.goats = (S.flags.goats || 0) + 1; save(); checkAch();
+        $('#fb').className = 'feedback ok'; $('#fb').innerHTML = `Kozel je zachráněn! 🎉 <b>${esc(w.no)}</b>`;
+        speak(w.no); end();
+      } else if (miss >= MAX) {
+        over = true; markWord(w.id, false);
+        [...word].forEach(c => guessed.add(c)); draw();
+        $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Troll kozla chytil! 😱 Slovo bylo: <b>${esc(w.no)}</b>`;
+        speak(w.no); end();
+      }
+    }
+    $$('.letters button').forEach(b => b.onclick = () => guess(b.dataset.l));
+    keyHandler = e => { const k = e.key.toLowerCase(); if (LETTERS.includes(k)) guess(k); else if (e.key === 'Enter' && over) newRound(); };
+    draw();
+  }
+  newRound();
 }
 
 /* ---------- Hovorová norština ---------- */

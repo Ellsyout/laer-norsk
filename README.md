@@ -7,7 +7,7 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 - **Výslovnost** s ukázkami (å, ø, æ, kj, skj…)
 - **Hovorová norština**: zkratky, slang, citoslovce a tabulka nářečí
 - **Gramatika** v 8 krátkých lekcích
-- **Cvičení**: kartičky s chytrým opakováním, kvíz, psaní, poslech, spojovačka na čas, skládání vět, spisovně × hovorově, Bleskovka
+- **14 cvičení**: kartičky s chytrým opakováním, kvíz, psaní, diktát, poslech, spojovačka na čas, skládání vět, doplň větu, slovosled, člen en/ei/et, spisovně × hovorově, Bleskovka, Pravda, nebo lež? a šibenice Kozel a troll
 - XP, úrovně, série dní, denní cíl a odznaky; postup se ukládá v prohlížeči
 - Kultura: koselig, dugnad, hytte, 17. mai…
 
