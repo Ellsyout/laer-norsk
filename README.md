@@ -5,13 +5,16 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 ## Co v ní je
 - **51 lekcí, přes 1000 slovíček a frází** a **plán na 12 týdnů** k úrovni A2: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
 - **12 dialogů** z běžného života s poslechem a otázkami na porozumění
+- **Čtení**: 7 norských pověstí (Tři kozlové Bruse, Askeladden, Huldra, Nøkken, Thor…) s ilustracemi a 6 textů ze života (inzerát, jídelní lístek, předpověď počasí…), s překladem po větách a předčítáním
 - **Slovník** s vyhledáváním česky i norsky a **množné číslo** u podstatných jmen
 - **Kontrolní test** na konci každého týdne plánu
 - **Výslovnost** s ukázkami (å, ø, æ, kj, skj…)
 - **Hovorová norština**: zkratky, slang, citoslovce a tabulka nářečí
 - **Gramatika** ve 20 lekcích + tabulka nepravidelných sloves
 - **17 cvičení**: množné číslo, slovesné tvary, určitý tvar, kartičky s chytrým opakováním, kvíz, psaní, diktát, poslech, spojovačka na čas, skládání vět, doplň větu, slovosled, člen en/ei/et, spisovně × hovorově, Bleskovka, Pravda, nebo lež? a šibenice Kozel a troll
-- XP, úrovně, série dní, denní cíl a odznaky; postup se ukládá v prohlížeči
+- **Trénink na míru**: sešit chyb, vlastní a oblíbená slovíčka, čísla, ceny, hodiny a data, rozlišování podobných zvuků (lys × lus)
+- XP, úrovně, série dní, denní cíl, 31 odznaků a přehled posledních 7 dní
+- **Přihlášení e-mailem** (Firebase): postup se zálohuje a je stejný v počítači i v mobilu
 - Kultura: koselig, dugnad, hytte, 17. mai…
 
 Výslovnost přehrává hlas zabudovaný v prohlížeči (Web Speech API). Nejlépe zní v **Microsoft Edge**, který má norské hlasy zdarma.

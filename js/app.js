@@ -55,12 +55,32 @@ const KEY = 'laer-norsk-v1';
 const DEF = {
   xp: 0, streak: 0, lastDay: null, today: { date: null, xp: 0 }, goal: 30,
   words: {}, ach: [], best: { match: null, blitz: 0 }, flags: {},
-  dialogs: {}, tests: {}, sel: 'all', cardDir: 'no', voice: '', rate: 0.9, autoSpeak: true
+  dialogs: {}, tests: {}, sel: 'all', cardDir: 'no', voice: '', rate: 0.9, autoSpeak: true,
+  history: {}, reads: {}, custom: [], fav: []
 };
 let S;
 try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); }
 catch { S = structuredClone(DEF); }
 const save = () => { S.updatedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); if (window.cloudSave) window.cloudSave(); };
+
+if (S.today.date && !S.history[S.today.date]) S.history[S.today.date] = S.today.xp;
+const daysAgo = n => dayStr(new Date(Date.now() - n * DAY));
+const sumDays = (from, to) => { let s = 0; for (let i = from; i < to; i++) s += S.history[daysAgo(i)] || 0; return s; };
+
+/* ---------- Moje slovíčka a sešit chyb ---------- */
+topicById.moje = { id: 'moje', icon: '⭐', name: 'Moje slovíčka', no: 'Mine ord', words: [] };
+function rebuildCustom() {
+  for (let i = ALL.length - 1; i >= 0; i--) if (ALL[i].topic === 'moje') ALL.splice(i, 1);
+  (S.custom || []).forEach(c => {
+    const w = { id: c.id, topic: 'moje', no: c.no, cz: c.cz, pron: c.pron || '', spoken: '', note: c.note || '' };
+    w.pl = pluralOf(w.no); ALL.push(w);
+  });
+}
+rebuildCustom();
+const isFav = id => S.fav.includes(id);
+const mineWords = () => ALL.filter(w => w.topic === 'moje' || isFav(w.id));
+const mistakeWords = () => ALL.filter(w => { const s = S.words[w.id]; return s && s.bad > 0 && s.box < 3; })
+  .sort((a, b) => S.words[b.id].bad - S.words[a.id].bad);
 
 const INTERVALS = [0, 1, 2, 4, 8, 16]; // dny pro boxy 0–5
 function markWord(id, ok) {
@@ -116,7 +136,16 @@ const ACH = [
   { id: 'test1', icon: '📝', name: 'První zkouška', desc: 'Splň test prvního týdne', test: () => Object.values(S.tests).some(v => v >= 80) },
   { id: 'testAll', icon: '🎓', name: 'Připravená na Norsko', desc: 'Splň všech 12 testů', test: () => PLAN.every((w, i) => (S.tests[i] || 0) >= 80) },
   { id: 'dialog5', icon: '🎭', name: 'Konverzační typ', desc: 'Dokonči 5 dialogů', test: () => Object.keys(S.dialogs).length >= 5 },
-  { id: 'tf', icon: '⚖️', name: 'Detektor lží', desc: 'Pravda, nebo lež: 20+ bodů', test: () => (S.best.tf || 0) >= 20 }
+  { id: 'tf', icon: '⚖️', name: 'Detektor lží', desc: 'Pravda, nebo lež: 20+ bodů', test: () => (S.best.tf || 0) >= 20 },
+  { id: 'read1', icon: '📖', name: 'Čtenářka', desc: 'Přečti první text', test: () => Object.keys(S.reads).length >= 1 },
+  { id: 'read6', icon: '📚', name: 'Knihomolka', desc: 'Přečti 6 textů', test: () => Object.keys(S.reads).length >= 6 },
+  { id: 'legends', icon: '🧌', name: 'Znalkyně pověstí', desc: 'Přečti všechny pověsti', test: () => TEXTS.filter(t => t.kind === 'legend').every(t => S.reads[t.id] != null) },
+  { id: 'mine5', icon: '⭐', name: 'Vlastní slovník', desc: 'Přidej 5 vlastních slovíček', test: () => S.custom.length >= 5 },
+  { id: 'fixed10', icon: '🩹', name: 'Poučená z chyb', desc: 'Oprav 10 slov ze sešitu chyb', test: () => Object.values(S.words).filter(w => w.bad > 0 && w.box >= 3).length >= 10 },
+  { id: 'num', icon: '🔢', name: 'Počtářka', desc: 'Čísla a čas bez chyby', test: () => S.flags.numPerfect },
+  { id: 'ear', icon: '🎧', name: 'Hudební sluch', desc: 'Těžké zvuky bez chyby', test: () => S.flags.soundPerfect },
+  { id: 'week300', icon: '📈', name: 'Silný týden', desc: '300 XP za 7 dní', test: () => sumDays(0, 7) >= 300 },
+  { id: 'goal7', icon: '🗓️', name: 'Splněný týden', desc: 'Denní cíl 7 dní po sobě', test: () => [0, 1, 2, 3, 4, 5, 6].every(i => (S.history[daysAgo(i)] || 0) >= S.goal) }
 ];
 function checkAch() {
   ACH.forEach(a => {
@@ -136,6 +165,8 @@ function addXP(n, ev) {
   if (S.today.date !== td) S.today = { date: td, xp: 0 };
   const hadGoal = S.today.xp >= S.goal;
   S.xp += n; S.today.xp += n;
+  S.history[td] = (S.history[td] || 0) + n;
+  for (const k in S.history) if (Date.now() - new Date(k) > 70 * DAY) delete S.history[k];
   if (!hadGoal && S.today.xp >= S.goal) { toast('🎉 Denní cíl splněn! Bra jobba!', true); confetti(); }
   const after = levelInfo(S.xp);
   if (after.i > before) { toast(`${after.icon} Nová úroveň: ${after.name}!`, true); confetti(); }
@@ -196,6 +227,19 @@ function speak(text, rate) {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 document.addEventListener('click', e => {
+  const fv = e.target.closest('[data-fav]');
+  if (fv) {
+    e.stopPropagation(); const id = fv.dataset.fav;
+    S.fav = isFav(id) ? S.fav.filter(x => x !== id) : [...S.fav, id]; save();
+    fv.classList.toggle('on', isFav(id)); fv.textContent = isFav(id) ? '★' : '☆';
+    toast(isFav(id) ? '⭐ Přidáno do Mých slovíček' : 'Odebráno z Mých slovíček'); return;
+  }
+  const dl = e.target.closest('[data-del]');
+  if (dl) {
+    e.stopPropagation(); const c = S.custom.find(x => x.id === dl.dataset.del);
+    if (c && confirm(`Smazat „${c.no}“ z Mých slovíček?`)) { S.custom = S.custom.filter(x => x !== c); delete S.words[c.id]; rebuildCustom(); save(); router(); }
+    return;
+  }
   const el = e.target.closest('[data-say]');
   if (el) { e.stopPropagation(); speak(el.dataset.say, el.dataset.rate ? +el.dataset.rate : undefined); return; }
   const s = e.target.closest('.say');
@@ -205,6 +249,8 @@ document.addEventListener('click', e => {
 /* ---------- Výběr slov pro cvičení ---------- */
 function getPool(sel = S.sel) {
   if (sel === 'all') return ALL;
+  if (sel === 'mine') { const p = mineWords(); return p.length ? p : ALL; }
+  if (sel === 'mistakes') { const p = mistakeWords(); return p.length ? p : ALL; }
   if (sel === 'words') return ALL.filter(w => !isSentence(w));
   if (sel === 'learned') { const p = ALL.filter(w => S.words[w.id]); return p.length >= 8 ? p : ALL; }
   const p = ALL.filter(w => w.topic === sel);
@@ -222,6 +268,8 @@ function selectHTML() {
     <option value="all">🌍 Všechna slovíčka a fráze</option>
     <option value="words">🔤 Jen slovíčka (bez vět)</option>
     <option value="learned">🔁 Už procvičovaná</option>
+    <option value="mine">⭐ Moje slovíčka (${mineWords().length})</option>
+    <option value="mistakes">❌ Sešit chyb (${mistakeWords().length})</option>
     <optgroup label="Témata">${TOPICS.map(t => `<option value="${t.id}">${t.icon} ${esc(t.name)}</option>`).join('')}</optgroup>
   </select>`;
 }
@@ -263,9 +311,10 @@ const routes = {
   build: renderBuild, spoken: renderSpokenQuiz, blitz: renderBlitz,
   gap: renderGap, order: renderOrder, gender: renderGender, tf: renderTF, dict: t => renderWrite(t, 'dict'), troll: renderTroll, verbs: renderVerbs, def: renderDef, plural: renderPlural, test: renderTest,
   slovnik: renderLexicon, dialogs: renderDialogs, dialog: renderDialog,
-  plan: renderPlan, slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile
+  plan: renderPlan, slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile,
+  cteni: renderReading, text: renderText, moje: renderMine, chyby: renderMistakes, tall: renderNumbers, lyder: renderSounds
 };
-const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll', 'verbs', 'def', 'plural'];
+const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll', 'verbs', 'def', 'plural', 'tall', 'lyder', 'moje', 'chyby'];
 function currentRoute() { const r = (location.hash.slice(1) || 'home').split('/')[0]; return routes[r] ? r : 'home'; }
 function router() {
   clearAll();
@@ -273,7 +322,7 @@ function router() {
   const [, ...args] = (location.hash.slice(1) || 'home').split('/');
   const route = currentRoute();
   routes[route](...args.map(decodeURIComponent));
-  const navR = GAME_ROUTES.includes(route) ? 'practice' : route === 'topic' ? 'topics' : route === 'dialog' ? 'dialogs' : route === 'test' ? 'plan' : route;
+  const navR = GAME_ROUTES.includes(route) ? 'practice' : route === 'topic' ? 'topics' : route === 'dialog' ? 'dialogs' : route === 'text' ? 'cteni' : route === 'test' ? 'plan' : route;
   $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === navR));
   app.style.animation = 'none'; void app.offsetWidth; app.style.animation = '';
   scrollTo(0, 0);
@@ -340,6 +389,8 @@ function renderHome() {
       <a class="btn" href="#blitz">⚡ Bleskovka – 60 sekund</a>
       ${window.cloud && window.cloud.configured && !window.cloud.user ? '<a class="btn aur" href="#profile">☁️ Přihlas se – postup se zálohuje</a>' : ''}
       <a class="btn" href="#dialogs">🎭 Dialogy – poslechni si celý rozhovor</a>
+      <a class="btn" href="#cteni">📖 Čtení – pověsti a texty ze života</a>
+      ${mistakeWords().length ? `<a class="btn" href="#chyby">❌ Sešit chyb (${mistakeWords().length} k opravě)</a>` : ''}
       <a class="btn" href="#slang">💬 Jak mluví Norové doopravdy</a>
     </div>
   </section>
@@ -375,11 +426,11 @@ function wordRow(w, showTopic) {
   return `<div class="card word ${box >= 3 ? 'known' : ''}">
     <button class="play" data-say="${esc(w.no)}" title="Přehrát">🔊</button>
     <div class="wtxt">
-      <div class="no">${esc(w.no)}</div><div class="cz">${esc(w.cz)}</div>
-      <div class="meta"><span class="pron" title="Přibližná výslovnost">🗣️ [${esc(w.pron)}]</span>
+      <div class="no">${esc(w.no)} ${w.topic === 'moje' ? `<button class="fav" data-del="${w.id}" title="Smazat">✕</button>` : `<button class="fav ${isFav(w.id) ? 'on' : ''}" data-fav="${w.id}" title="Moje slovíčka">${isFav(w.id) ? '★' : '☆'}</button>`}</div><div class="cz">${esc(w.cz)}</div>
+      <div class="meta">${w.pron ? `<span class="pron" title="Přibližná výslovnost">🗣️ [${esc(w.pron)}]</span>` : ''}
       ${w.spoken ? `<span class="spoken" data-say="${esc(w.spoken)}" title="Přehrát hovorovou verzi">💬 hovorově: <b>${esc(w.spoken)}</b></span>` : ''}
       ${w.pl ? `<span class="pl" data-say="${esc(w.pl.join(', '))}" title="Množné číslo: neurčité · určité">📚 mn. č.: <b>${esc(w.pl[0])} · ${esc(w.pl[1])}</b></span>` : ''}
-      ${showTopic ? `<a class="tag" href="#topic/${t.id}">${t.icon} ${esc(t.name)}</a>` : ''}
+      ${showTopic ? `<a class="tag" href="${t.id === 'moje' ? '#moje' : '#topic/' + t.id}">${t.icon} ${esc(t.name)}</a>` : ''}
       <span class="spoken" style="background:rgba(255,255,255,.08);color:var(--muted)" data-say="${esc(w.no)}" data-rate="0.55">🐢 pomalu</span></div>
       ${w.note ? `<div class="note">💡 ${esc(w.note)}</div>` : ''}
     </div>${dots(box)}</div>`;
@@ -425,9 +476,19 @@ const EXERCISES = [
   ['def', '🎯', 'Určitý tvar', 'en bil → bilen, ei bok → boka. Lepíš člen na konec.'],
   ['plural', '📚', 'Množné číslo', 'en bil – biler – bilene. Včetně nepravidelných.']
 ];
+const EXTRA = [
+  ['chyby', '❌', 'Sešit chyb', 'Slova, ve kterých chybuješ, dokud je neopravíš.'],
+  ['moje', '⭐', 'Moje slovíčka', 'Přidej vlastní slova a procvičuj oblíbená.'],
+  ['tall', '🔢', 'Čísla a čas', 'Ceny, hodiny a data: poslouchej a vyber.'],
+  ['lyder', '🎧', 'Těžké zvuky', 'lys, nebo lus? Trénuj ucho na podobná slova.']
+];
 function renderPractice() {
+  const nm = mistakeWords().length;
   app.innerHTML = `
     <div class="page-head"><div class="emoji">🎮</div><div><h1>Cvičení</h1><p class="muted">Vyber, co chceš procvičovat, a pusť se do hry.</p></div></div>
+    <h3 class="section-title" style="margin-top:0">Trénink na míru</h3>
+    <div class="grid">${EXTRA.map(e => `<a class="card ex-card" href="#${e[0]}"><div class="emoji">${e[1]}</div><h3>${e[2]}${e[0] === 'chyby' && nm ? ` (${nm})` : ''}</h3><small>${e[3]}</small></a>`).join('')}</div>
+    <h3 class="section-title">Hry se slovíčky</h3>
     <div class="card row" style="margin-bottom:16px"><b>Procvičovat:</b> ${selectHTML()}</div>
     <div class="grid">${EXERCISES.map(e => `<a class="card ex-card" href="#${e[0]}"><div class="emoji">${e[1]}</div><h3>${e[2]}</h3><small>${e[3]}</small></a>`).join('')}</div>`;
   const sel = $('#sel'); sel.value = S.sel;
@@ -1258,6 +1319,266 @@ function renderCulture() {
     <div class="grid2" style="margin-top:0">${RESOURCES.map(r => `<a class="card topic-card" href="${r[1]}" target="_blank" rel="noopener"><h3>🔗 ${esc(r[0])}</h3><small>${esc(r[2])}</small></a>`).join('')}</div>`;
 }
 
+/* =========================================================
+   ČTENÍ, MOJE SLOVÍČKA, SEŠIT CHYB, ČÍSLA, ZVUKY
+   ========================================================= */
+function questionBlocks(questions) {
+  return questions.map((q, qi) => `<div class="card qblock" data-q="${qi}"><b>${qi + 1}. ${esc(q[0])}</b>
+    <div class="options">${shuffle(q.slice(1)).map(o => `<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`).join('');
+}
+function bindQuestions(questions, finish) {
+  let answered = 0, correct = 0;
+  $$('.qblock').forEach(qb => {
+    const q = questions[+qb.dataset.q];
+    $$('.opt', qb).forEach(b => b.onclick = e => {
+      const ok = b.dataset.o === q[1];
+      $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q[1]) x.classList.add('correct'); });
+      if (!ok) b.classList.add('wrong');
+      answered++; if (ok) { correct++; addXP(10, e); }
+      if (answered === questions.length) finish(correct);
+    });
+  });
+}
+
+/* ---------- Čtení ---------- */
+function renderReading() {
+  const card = t => {
+    const r = S.reads[t.id];
+    return `<a class="card topic-card read-card" href="#text/${t.id}">
+      ${t.art ? `<div class="thumb">${ART[t.art]}</div>` : ''}
+      <div class="row"><span class="emoji">${t.icon}</span><div><h3 style="margin:0">${esc(t.title)}</h3><div class="no-name">${esc(t.no)}</div></div></div>
+      <p class="muted" style="margin:8px 0 4px">${esc(t.intro)}</p>
+      <small><span class="lvl">${t.level}</span> ${t.paras.flat().length} vět${r != null ? ` · ✓ ${r}/${t.questions.length}` : ''}</small></a>`;
+  };
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">📖</div><div><h1>Čtení</h1><p class="muted">Krátké texty v jednoduché norštině. Klikni na větu a uvidíš překlad, nebo si nech celý text přečíst nahlas.</p></div></div>
+    <h3 class="section-title">🧌 Pověsti a pohádky</h3>
+    <div class="grid2" style="margin-top:0">${TEXTS.filter(t => t.kind === 'legend').map(card).join('')}</div>
+    <h3 class="section-title">☕ Ze života</h3>
+    <div class="grid2" style="margin-top:0">${TEXTS.filter(t => t.kind === 'life').map(card).join('')}</div>`;
+}
+function renderText(id) {
+  const t = TEXTS.find(x => x.id === id);
+  if (!t) return renderReading();
+  const sents = [];
+  const parasHTML = t.paras.map(p => `<p class="para">${p.map(s => {
+    const i = sents.push(s) - 1;
+    return `<span class="sent" data-i="${i}">${esc(s[0])}<span class="scz">${esc(s[1])}</span></span>`;
+  }).join(' ')}</p>`).join('');
+  let slow = false, token = 0, running = false;
+  app.innerHTML = `${back('#cteni', 'Všechny texty')}
+    ${t.art ? `<div class="art-wrap">${ART[t.art]}</div>` : ''}
+    <div class="page-head"><div class="emoji">${t.icon}</div><div><h1>${esc(t.title)}</h1><p class="muted"><i>${esc(t.no)}</i> · úroveň <span class="lvl">${t.level}</span></p></div></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn primary" id="readAll">▶️ Přečíst nahlas</button>
+      <button class="btn" id="slow">🐢 Pomalu: ne</button><button class="btn" id="tr">👁️ Ukázat celý překlad</button></div>
+    <p class="muted"><small>Tip: nejdřív zkus číst sama. Kliknutím na větu uvidíš její překlad a uslyšíš ji.</small></p>
+    <div class="card reader" id="reader">${parasHTML}</div>
+    <div class="card" style="margin-top:14px"><h3 style="margin-top:0">🔑 Slovíčka z textu</h3>
+      <div class="chips-wrap">${t.gloss.map(g => `<div class="interj" data-say="${esc(g[0])}"><b>${esc(g[0])}</b> – ${esc(g[1])} 🔊</div>`).join('')}</div></div>
+    ${t.note ? `<p class="note">💡 ${esc(t.note)}</p>` : ''}
+    <h3 class="section-title">Rozuměla jsi?</h3>
+    <div id="qs">${questionBlocks(t.questions)}</div>
+    <div id="dres"></div>`;
+  const clean = s => s.replace(/^[A-ZÆØÅ][a-zæøå]+: /, '').replace(/[«»–]/g, ' ').replace(/😊/g, '');
+  const stopAll = () => { token++; running = false; speechSynthesis.cancel(); $('#readAll').textContent = '▶️ Přečíst nahlas'; };
+  function say(i, onend) {
+    $$('.sent').forEach(x => x.classList.remove('speaking'));
+    const el = $(`.sent[data-i="${i}"]`);
+    if (!el || !('speechSynthesis' in window)) return;
+    el.classList.add('speaking');
+    const u = new SpeechSynthesisUtterance(clean(sents[i][0]));
+    u.lang = 'nb-NO'; const v = pickVoice(); if (v) u.voice = v;
+    u.rate = slow ? 0.6 : S.rate;
+    u.onend = u.onerror = () => { el.classList.remove('speaking'); if (onend) onend(); };
+    speechSynthesis.speak(u);
+  }
+  $$('.sent').forEach(el => el.onclick = () => { el.classList.toggle('show'); stopAll(); say(+el.dataset.i); });
+  $('#tr').onclick = () => { const r = $('#reader'); r.classList.toggle('show-cz'); $('#tr').textContent = r.classList.contains('show-cz') ? '🙈 Skrýt překlad' : '👁️ Ukázat celý překlad'; };
+  $('#slow').onclick = () => { slow = !slow; $('#slow').textContent = '🐢 Pomalu: ' + (slow ? 'ano' : 'ne'); };
+  $('#readAll').onclick = () => {
+    if (running) return stopAll();
+    if (!('speechSynthesis' in window)) return toast('Tvůj prohlížeč neumí přehrávat řeč 😢');
+    stopAll(); const my = token; running = true; $('#readAll').textContent = '⏹️ Zastavit';
+    const step = i => {
+      if (my !== token || !$('#reader')) return;
+      if (i >= sents.length) return stopAll();
+      say(i, () => later(() => step(i + 1), 300));
+    };
+    step(0);
+  };
+  bindQuestions(t.questions, correct => {
+    if (S.reads[t.id] == null) addXP(15);
+    S.reads[t.id] = Math.max(S.reads[t.id] || 0, correct); save(); checkAch();
+    const all = correct === t.questions.length;
+    if (all) confetti();
+    const next = TEXTS[(TEXTS.indexOf(t) + 1) % TEXTS.length];
+    $('#dres').innerHTML = `<div class="card center" style="margin-top:14px"><h3>${all ? 'Perfekt! Rozuměla jsi všemu 🤩' : `Správně ${correct} z ${t.questions.length}`}</h3>
+      <p class="muted">Za přečtení textu máš bonus +15 XP (jen poprvé).</p>
+      <div class="row" style="justify-content:center"><a class="btn primary" href="#text/${next.id}">➡️ Další: ${esc(next.title)}</a><a class="btn" href="#cteni">📖 Všechny texty</a></div></div>`;
+  });
+}
+
+/* ---------- Moje slovíčka ---------- */
+function renderMine() {
+  const mine = ALL.filter(w => w.topic === 'moje'), favs = ALL.filter(w => w.topic !== 'moje' && isFav(w.id));
+  const n = mine.length + favs.length;
+  app.innerHTML = `${back()}
+    <div class="page-head"><div class="emoji">⭐</div><div><h1>Moje slovíčka</h1><p class="muted">Přidej slova, která potkáš ve filmu, v práci nebo od kamarádů. Hvězdičkou ☆ u kteréhokoli slovíčka v lekcích si ho sem uložíš taky.</p></div></div>
+    <form class="card account-form" id="addForm" style="max-width:none">
+      <h3 style="margin:0">➕ Přidat slovíčko</h3>
+      <div class="form-grid">
+        <input class="field" id="fNo" placeholder="Norsky, např. en elg" required autocomplete="off">
+        <input class="field" id="fCz" placeholder="Česky, např. los" required autocomplete="off">
+        <input class="field" id="fPron" placeholder="Výslovnost (nepovinné)" autocomplete="off">
+        <input class="field" id="fNote" placeholder="Poznámka (nepovinné)" autocomplete="off">
+      </div>
+      <div class="row"><button class="btn primary" type="submit">➕ Přidat</button><button class="btn small" type="button" id="fSay">🔊 Poslechnout</button></div>
+    </form>
+    ${n ? `<div class="row" style="margin:14px 0"><b>Procvičit (${n}):</b><a class="btn primary" href="#flash/mine">🃏 Kartičky</a><a class="btn" href="#quiz/mine">🎯 Kvíz</a><a class="btn" href="#write/mine">✍️ Psaní</a><a class="btn" href="#listen/mine">👂 Poslech</a></div>` : ''}
+    <h3 class="section-title">Moje vlastní (${mine.length})</h3>
+    ${mine.length ? `<div class="word-list">${mine.map(w => wordRow(w)).join('')}</div>` : '<p class="muted">Zatím žádná. Přidej první nahoře.</p>'}
+    <h3 class="section-title">Oblíbená z lekcí (${favs.length})</h3>
+    ${favs.length ? `<div class="word-list">${favs.map(w => wordRow(w, true)).join('')}</div>` : '<p class="muted">U slovíček v lekcích nebo ve slovníku klikni na ☆.</p>'}`;
+  $('#addForm').onsubmit = e => {
+    e.preventDefault();
+    const no = $('#fNo').value.trim(), cz = $('#fCz').value.trim();
+    if (!no || !cz) return;
+    const dup = ALL.find(w => w.no.toLowerCase() === no.toLowerCase());
+    if (dup && !confirm(`„${dup.no}“ už v aplikaci je (${dup.cz}). Přidat i tak?`)) return;
+    S.custom.push({ id: 'moje:' + Date.now().toString(36), no, cz, pron: $('#fPron').value.trim(), note: $('#fNote').value.trim() });
+    rebuildCustom(); save(); addXP(2); toast('⭐ Přidáno do Mých slovíček'); router();
+  };
+  $('#fSay').onclick = () => { const v = $('#fNo').value.trim(); if (v) speak(v); };
+}
+
+/* ---------- Sešit chyb ---------- */
+function renderMistakes() {
+  const list = mistakeWords();
+  const fixed = Object.values(S.words).filter(w => w.bad > 0 && w.box >= 3).length;
+  app.innerHTML = `${back()}
+    <div class="page-head"><div class="emoji">❌</div><div><h1>Sešit chyb</h1><p class="muted">Sem se samo zapíše každé slovo, ve kterém uděláš chybu. Když ho potom několikrát po sobě zvládneš, ze sešitu zmizí.</p></div></div>
+    <div class="card row" style="margin-bottom:14px;justify-content:space-between">
+      <div><b style="font-size:1.4rem">${list.length}</b> slov k opravě · <b style="color:var(--green)">${fixed}</b> už opraveno 🩹</div>
+      ${list.length ? `<div class="row"><a class="btn primary" href="#flash/mistakes">🃏 Kartičky</a><a class="btn" href="#quiz/mistakes">🎯 Kvíz</a><a class="btn" href="#write/mistakes">✍️ Psaní</a><a class="btn" href="#listen/mistakes">👂 Poslech</a></div>` : ''}
+    </div>
+    ${list.length ? `<div class="word-list">${list.map(w => wordRow(w, true).replace('<div class="wtxt">', `<div class="wtxt"><span class="badbadge">❌ ${S.words[w.id].bad}×</span>`)).join('')}</div>`
+      : '<div class="card center"><h3>Sešit je prázdný 🎉</h3><p class="muted">Buď zatím nemáš žádné chyby, nebo jsi všechny opravila. Bra jobba!</p></div>'}`;
+}
+
+/* ---------- Čísla, ceny, hodiny, data ---------- */
+const NO_ONES = ['null', 'en', 'to', 'tre', 'fire', 'fem', 'seks', 'sju', 'åtte', 'ni', 'ti', 'elleve', 'tolv', 'tretten', 'fjorten', 'femten', 'seksten', 'sytten', 'atten', 'nitten'];
+const NO_TENS = ['', '', 'tjue', 'tretti', 'førti', 'femti', 'seksti', 'sytti', 'åtti', 'nitti'];
+function noNum(n) {
+  if (n < 20) return NO_ONES[n];
+  if (n < 100) return NO_TENS[n / 10 | 0] + (n % 10 ? NO_ONES[n % 10] : '');
+  if (n < 1000) { const h = n / 100 | 0, r = n % 100; return (h === 1 ? 'hundre' : NO_ONES[h] + ' hundre') + (r ? ' og ' + noNum(r) : ''); }
+  const k = n / 1000 | 0, r = n % 1000;
+  return (k === 1 ? 'tusen' : noNum(k) + ' tusen') + (r ? (r < 100 ? ' og ' : ' ') + noNum(r) : '');
+}
+const hourWord = h => (h === 1 ? 'ett' : noNum(h));
+function noTime(h, m) {
+  const n = h % 12 + 1;
+  return {
+    0: 'klokka ' + hourWord(h), 5: 'fem over ' + hourWord(h), 10: 'ti over ' + hourWord(h), 15: 'kvart over ' + hourWord(h),
+    20: 'ti på halv ' + hourWord(n), 25: 'fem på halv ' + hourWord(n), 30: 'halv ' + hourWord(n), 35: 'fem over halv ' + hourWord(n),
+    40: 'ti over halv ' + hourWord(n), 45: 'kvart på ' + hourWord(n), 50: 'ti på ' + hourWord(n), 55: 'fem på ' + hourWord(n)
+  }[m];
+}
+const NO_ORD = ['første', 'andre', 'tredje', 'fjerde', 'femte', 'sjette', 'sjuende', 'åttende', 'niende', 'tiende', 'ellevte', 'tolvte', 'trettende', 'fjortende', 'femtende', 'sekstende', 'syttende', 'attende', 'nittende', 'tjuende'];
+const noOrd = d => (d <= 20 ? NO_ORD[d - 1] : d < 30 ? 'tjue' + NO_ORD[d - 21] : d === 30 ? 'trettiende' : 'tretti' + NO_ORD[d - 31]);
+const NO_MONTHS = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+const CZ_MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const swapDigits = n => +String(n).replace(/(\d)(\d)$/, '$2$1');
+const wrapH = h => ((h - 1 + 12) % 12) + 1;
+const NUM_MODES = {
+  n1: { icon: '1️⃣', name: 'Čísla 0–100', desc: 'tretten × tretti, førtito, sytti…', gen: () => rnd(0, 100),
+    show: v => String(v), say: v => noNum(v), near: v => [swapDigits(v), v + 10, v - 10, v + 1, v - 1].filter(x => x >= 0 && x <= 100) },
+  n2: { icon: '🔢', name: 'Velká čísla a roky', desc: 'hundre og…, tusen, to tusen og tjuefem', gen: () => [rnd(101, 999), rnd(1001, 9999), rnd(1950, 2030)][rnd(0, 2)],
+    show: v => v.toLocaleString('cs'), say: v => noNum(v), near: v => [swapDigits(v), v + 100, v - 100, v + 10, v + 1000].filter(x => x > 100 && x < 10000) },
+  kr: { icon: '💰', name: 'Ceny v korunách', desc: 'Kolik to stojí? Pozor na podobná čísla.', gen: () => rnd(12, 499),
+    show: v => v + ' kr', say: v => noNum(v) + ' kroner', near: v => [swapDigits(v), v + 10, v - 10, v + 100, v + 1].filter(x => x > 0) },
+  tid: { icon: '🕒', name: 'Kolik je hodin?', desc: 'halv fire = 3:30! Kvart over, ti på halv…', gen: () => ({ h: rnd(1, 12), m: 5 * rnd(0, 11) }),
+    show: v => `${v.h}:${String(v.m).padStart(2, '0')}`, say: v => noTime(v.h, v.m),
+    near: v => [{ h: wrapH(v.h + 1), m: v.m }, { h: wrapH(v.h - 1), m: v.m }, { h: v.h, m: (v.m + 30) % 60 }, { h: v.h, m: (v.m + 10) % 60 }, { h: v.h, m: (v.m + 50) % 60 }] },
+  dato: { icon: '📅', name: 'Data', desc: 'den sjuende desember, den tjueførste mai…', gen: () => ({ d: rnd(1, 31), mo: rnd(0, 11) }),
+    show: v => `${v.d}. ${CZ_MONTHS[v.mo]}`, say: v => `den ${noOrd(v.d)} ${NO_MONTHS[v.mo]}`,
+    near: v => [{ d: v.d, mo: (v.mo + 1) % 12 }, { d: v.d % 31 + 1, mo: v.mo }, { d: (v.d + 9) % 31 + 1, mo: v.mo }, { d: v.d, mo: (v.mo + 11) % 12 }] }
+};
+function renderNumbers(mode) {
+  const M = NUM_MODES[mode];
+  if (!M) {
+    const ex = [[3, 0], [3, 15], [3, 20], [3, 30], [3, 35], [3, 45], [3, 55]];
+    app.innerHTML = `${back()}
+      <div class="page-head"><div class="emoji">🔢</div><div><h1>Čísla a čas</h1><p class="muted">Ceny, hodiny a data uslyšíš v Norsku každý den. Poslouchej a vyber správně.</p></div></div>
+      <div class="grid">${Object.entries(NUM_MODES).map(([k, m]) => `<a class="card ex-card" href="#tall/${k}"><div class="emoji">${m.icon}</div><h3>${m.name}</h3><small>${m.desc}</small></a>`).join('')}</div>
+      <div class="grid2">
+        <div class="card"><h3 style="margin-top:0">🕒 Jak Norové říkají čas</h3>
+          <div class="table-wrap"><table>${ex.map(([h, m]) => `<tr><td><b>${h}:${String(m).padStart(2, '0')}</b></td><td><span class="say">${noTime(h, m)}</span></td></tr>`).join('')}</table></div>
+          <small>Od :20 do :40 se počítá od <b>půl další hodiny</b>: ti på halv fire = 10 minut před půl čtvrté = 3:20.</small></div>
+        <div class="card"><h3 style="margin-top:0">🔢 Čísla v kostce</h3>
+          <p style="margin:0">Desítky jdou <b>před</b> jednotkami, jako v češtině: <span class="say">tjuefem</span> (25), <span class="say">førtito</span> (42).</p>
+          <p>Pozor na <span class="say">tretten</span> (13) × <span class="say">tretti</span> (30), <span class="say">sytten</span> (17) × <span class="say">sytti</span> (70).</p>
+          <p style="margin:0">Mezi stovky a zbytek patří <b>og</b>: <span class="say">to hundre og femti</span> (250). Rok 2025 = <span class="say">to tusen og tjuefem</span>.</p></div>
+      </div>`;
+    return;
+  }
+  const qs = Array.from({ length: 10 }, () => {
+    const v = M.gen(), ans = M.show(v), seen = new Set([ans]), others = [];
+    for (const x of [...shuffle(M.near(v)), ...Array.from({ length: 20 }, M.gen)]) {
+      const s = M.show(x); if (!seen.has(s)) { seen.add(s); others.push(x); }
+      if (others.length >= 3) break;
+    }
+    const said = M.say(v);
+    if (Math.random() < .7) return {
+      prompt: `<div class="label">Poslechni si a vyber</div>
+        <div class="row" style="justify-content:center;margin:14px 0"><button class="play big" data-say="${esc(said)}">🔊</button>
+        <button class="play" data-say="${esc(said)}" data-rate="0.55" title="Pomalu">🐢</button></div>`,
+      answer: ans, wrong: others.map(M.show), explain: '🗣️ ' + esc(said),
+      onShow: () => later(() => speak(said), 300)
+    };
+    return { prompt: `<div class="label">Jak se to řekne norsky?</div><div class="q">${esc(ans)}</div>`, answer: said, wrong: others.map(M.say), sayAfter: said };
+  });
+  mcGame({ title: M.name, questions: qs, again: '#tall/' + mode, xpPer: 10,
+    onEnd: (s, t) => { if (s === t) { S.flags.numPerfect = true; checkAch(); } } });
+}
+
+/* ---------- Těžké zvuky ---------- */
+function renderSounds(arg) {
+  if (arg === 'test') {
+    const qs = Array.from({ length: 10 }, () => {
+      const g = SOUND_PAIRS[rnd(0, SOUND_PAIRS.length - 1)], pair = g.pairs[rnd(0, g.pairs.length - 1)], w = pair[rnd(0, 1)];
+      const label = x => `${x[0]} – ${x[1]}`;
+      return {
+        prompt: `<div class="label">Které slovo slyšíš? <small>(${esc(g.title)})</small></div>
+          <div class="row" style="justify-content:center;margin:14px 0"><button class="play big" data-say="${esc(w[0])}">🔊</button>
+          <button class="play" data-say="${esc(w[0])}" data-rate="0.55" title="Pomalu">🐢</button></div>`,
+        fixed: true, options: shuffle(pair.map(label)), answer: label(w), wrong: [], explain: esc(g.tip),
+        onShow: () => later(() => speak(w[0], 0.8), 300)
+      };
+    });
+    mcGame({ title: 'Těžké zvuky', questions: qs, again: '#lyder/test', xpPer: 8,
+      onEnd: (s, t) => { if (s === t) { S.flags.soundPerfect = true; checkAch(); } } });
+    if (!NO_VOICES.length) $('#fb').innerHTML = '<small>⚠️ Bez norského hlasu tohle cvičení nefunguje dobře. Návod je v <a href="#profile">Profilu</a>.</small>';
+    return;
+  }
+  app.innerHTML = `${back()}
+    <div class="page-head"><div class="emoji">🎧</div><div><h1>Těžké zvuky</h1><p class="muted">Dvojice slov, která se liší jen jedním zvukem. Nejdřív si je poslechni, pak zkus test, jestli je rozeznáš.</p></div></div>
+    <a class="btn primary" href="#lyder/test" style="margin-bottom:14px">▶️ Spustit test (10 otázek)</a>
+    <div class="grid2" style="margin-top:0">${SOUND_PAIRS.map(g => `<div class="card"><h3 style="margin:0 0 4px">${esc(g.title)}</h3><p class="muted" style="margin:0 0 10px">${esc(g.tip)}</p>
+      ${g.pairs.map(p => `<div class="pair">${p.map(w => `<button class="interj" data-say="${esc(w[0])}" data-rate="0.8"><b>${esc(w[0])}</b> – ${esc(w[1])} 🔊</button>`).join('<span class="vs">×</span>')}</div>`).join('')}</div>`).join('')}</div>
+    <p class="muted"><small>Hlas z prohlížeče není dokonalý: nejlépe zní hlasy v Edge nebo v Androidu. Norská melodie slov (tonémy) se tu trénovat nedá.</small></p>`;
+}
+
+/* ---------- Týdenní přehled ---------- */
+function weekChart() {
+  const days = [6, 5, 4, 3, 2, 1, 0].map(i => { const d = new Date(Date.now() - i * DAY); return { d, xp: S.history[dayStr(d)] || 0 }; });
+  const mx = Math.max(S.goal, ...days.map(x => x.xp));
+  const thisW = sumDays(0, 7), lastW = sumDays(7, 14), hit = days.filter(x => x.xp >= S.goal).length, diff = thisW - lastW;
+  return `<div class="week">${days.map(x => `<div class="${x.xp >= S.goal ? 'hit' : ''}"><small>${x.xp || ''}</small><i style="height:${Math.max(2, x.xp / mx * 72)}%"></i><span>${x.d.toLocaleDateString('cs', { weekday: 'short' })}</span></div>`).join('')}</div>
+    <p class="muted" style="margin:8px 0 0">Za 7 dní: <b style="color:var(--text)">${thisW} XP</b>${lastW || thisW ? ` (${diff >= 0 ? '▲' : '▼'} ${Math.abs(diff)} oproti předchozím 7 dnům)` : ''} · denní cíl splněn ${hit}× ze 7 · <span style="color:var(--gold)">■</span> = splněný cíl</p>`;
+}
+
 /* ---------- Profil ---------- */
 function renderProfile() {
   const L = levelInfo(S.xp);
@@ -1267,6 +1588,7 @@ function renderProfile() {
   app.innerHTML = `
     <div class="page-head"><div class="emoji">${L.icon}</div><div><h1>${L.name}</h1><p class="muted">${S.xp} XP · 🔥 ${currentStreak()} dní · spojovačka: ${S.best.match ? S.best.match.toFixed(1) + ' s' : '—'} · bleskovka: ${S.best.blitz}</p></div></div>
     <div class="card" id="account" style="margin-bottom:14px"></div>
+    <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">📅 Posledních 7 dní</h3>${weekChart()}</div>
     <div class="grid2" style="margin-top:0">
       <div class="card"><h3>📊 Jak umíš slovíčka</h3>
         <div class="boxes">${boxes.map((n, b) => `<div><i style="height:${n / mx * 80}%"></i>${n}<br>${labels[b]}</div>`).join('')}</div></div>
@@ -1338,7 +1660,7 @@ function renderAccount() {
 }
 window.reloadState = () => {
   try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ponech */ }
-  updatePill(); router();
+  rebuildCustom(); updatePill(); router();
 };
 window.addEventListener('cloudchange', () => { updatePill(); if (currentRoute() === 'profile') renderAccount(); });
 
