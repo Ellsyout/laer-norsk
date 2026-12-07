@@ -60,7 +60,7 @@ const DEF = {
 let S;
 try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); }
 catch { S = structuredClone(DEF); }
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { S.updatedAt = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); if (window.cloudSave) window.cloudSave(); };
 
 const INTERVALS = [0, 1, 2, 4, 8, 16]; // dny pro boxy 0–5
 function markWord(id, ok) {
@@ -164,7 +164,7 @@ function floatXP(n, el) {
   f.style.left = r.left + 20 + 'px'; f.style.top = r.top + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
 }
-function updatePill() { const L = levelInfo(S.xp); $('#xpPill').textContent = `${L.icon} ${S.xp} XP · 🔥 ${currentStreak()}`; }
+function updatePill() { const L = levelInfo(S.xp); $('#xpPill').textContent = `${L.icon} ${S.xp} XP · 🔥 ${currentStreak()}${window.cloud && window.cloud.user ? ' · ☁️' : ''}`; }
 const dots = box => '<div class="dots" title="Úroveň znalosti">' + [1, 2, 3, 4, 5].map(i => `<i class="${box >= i ? 'on' : ''}"></i>`).join('') + '</div>';
 const back = (href = '#practice', label = 'Zpět na cvičení') => `<a class="back" href="${href}">← ${label}</a>`;
 
@@ -331,6 +331,7 @@ function renderHome() {
       <a class="btn" href="#plan">🗓️ Plán na 12 týdnů – teď týden ${wk + 1}: ${esc(PLAN[wk][0])}</a>
       <a class="btn aur" href="#flash">🃏 Opakování kartiček ${due ? `(${due} čeká)` : ''}</a>
       <a class="btn" href="#blitz">⚡ Bleskovka – 60 sekund</a>
+      ${window.cloud && window.cloud.configured && !window.cloud.user ? '<a class="btn aur" href="#profile">☁️ Přihlas se – postup se zálohuje</a>' : ''}
       <a class="btn" href="#dialogs">🎭 Dialogy – poslechni si celý rozhovor</a>
       <a class="btn" href="#slang">💬 Jak mluví Norové doopravdy</a>
     </div>
@@ -1258,6 +1259,7 @@ function renderProfile() {
   const labels = ['nové', 'učím se', 'úr. 2', 'úr. 3', 'úr. 4', 'umím'];
   app.innerHTML = `
     <div class="page-head"><div class="emoji">${L.icon}</div><div><h1>${L.name}</h1><p class="muted">${S.xp} XP · 🔥 ${currentStreak()} dní · spojovačka: ${S.best.match ? S.best.match.toFixed(1) + ' s' : '—'} · bleskovka: ${S.best.blitz}</p></div></div>
+    <div class="card" id="account" style="margin-bottom:14px"></div>
     <div class="grid2" style="margin-top:0">
       <div class="card"><h3>📊 Jak umíš slovíčka</h3>
         <div class="boxes">${boxes.map((n, b) => `<div><i style="height:${n / mx * 80}%"></i>${n}<br>${labels[b]}</div>`).join('')}</div></div>
@@ -1282,6 +1284,7 @@ function renderProfile() {
       <li><b>iPhone / Mac:</b> Nastavení → Zpřístupnění → Předčítání → Hlasy → Norština.</li></ul></div>`}
     <h3 class="section-title">Odznaky (${S.ach.length} / ${ACH.length})</h3>
     <div class="grid">${ACH.map(a => `<div class="card ach ${S.ach.includes(a.id) ? 'got' : ''}"><div class="emoji">${a.icon}</div><b>${a.name}</b><br><small>${a.desc}</small></div>`).join('')}</div>`;
+  renderAccount();
   $('#goal').onchange = e => { S.goal = +e.target.value; save(); };
   $('#voice').onchange = e => { S.voice = e.target.value; save(); };
   $('#rate').oninput = e => { S.rate = +e.target.value; $('#rv').textContent = S.rate; save(); };
@@ -1292,6 +1295,44 @@ function renderProfile() {
     }
   };
 }
+
+/* ---------- Účet (Firebase) ---------- */
+function renderAccount() {
+  const el = $('#account'); if (!el) return;
+  const c = window.cloud || {};
+  const keepEmail = $('#acEmail') ? $('#acEmail').value : '';
+  const status = c.status ? `<p class="feedback ${/✓|📧/.test(c.status) ? 'ok' : 'bad'}" style="text-align:left">${esc(c.status)}</p>` : '';
+  if (!c.ready) { el.innerHTML = '<h3>☁️ Účet</h3><p class="muted">Načítám…</p>'; return; }
+  if (!c.configured) {
+    el.innerHTML = `<h3>☁️ Účet a záloha</h3><p class="muted" style="margin:0">Přihlášení zatím není zapnuté. Postup se ukládá jen v tomto prohlížeči.</p>${status}`;
+    return;
+  }
+  if (c.user) {
+    el.innerHTML = `<h3>☁️ Účet</h3><p style="margin:0 0 6px">Přihlášena jako <b>${esc(c.user.email)}</b></p>
+      <p class="muted" style="margin:0 0 10px">Postup se ukládá automaticky. ${c.lastSync ? 'Naposledy uloženo v ' + c.lastSync.toLocaleTimeString('cs') + '.' : ''}</p>${status}
+      <div class="row"><button class="btn small" id="acSync">🔄 Uložit teď</button><button class="btn small" id="acOut">🚪 Odhlásit se</button></div>`;
+    $('#acSync').onclick = () => c.syncNow();
+    $('#acOut').onclick = () => c.signOut();
+    return;
+  }
+  el.innerHTML = `<h3>☁️ Přihlášení</h3>
+    <p class="muted" style="margin:0 0 10px">Přihlas se a tvůj postup se bude ukládat na server – stejný v počítači i v mobilu.</p>
+    <form id="acForm" class="account-form">
+      <input type="email" id="acEmail" class="field" placeholder="E-mail" autocomplete="email" value="${esc(keepEmail)}" required>
+      <input type="password" id="acPw" class="field" placeholder="Heslo (aspoň 6 znaků)" autocomplete="current-password">
+      <div class="row"><button class="btn primary" type="submit">Přihlásit se</button><button class="btn" type="button" id="acUp">✨ Vytvořit účet</button><button class="btn small" type="button" id="acReset">Zapomenuté heslo</button></div>
+    </form>${status}`;
+  const busy = on => $$('#acForm button').forEach(b => b.disabled = on);
+  const go = async fn => { busy(true); await fn($('#acEmail').value.trim(), $('#acPw').value); busy(false); };
+  $('#acForm').onsubmit = e => { e.preventDefault(); go(c.signIn); };
+  $('#acUp').onclick = () => go(c.signUp);
+  $('#acReset').onclick = () => { if (!$('#acEmail').value.trim()) { toast('Nejdřív napiš svůj e-mail.'); return; } go(e => c.reset(e)); };
+}
+window.reloadState = () => {
+  try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ponech */ }
+  updatePill(); router();
+};
+window.addEventListener('cloudchange', () => { updatePill(); if (currentRoute() === 'profile') renderAccount(); });
 
 /* ---------- Start ---------- */
 updatePill();

@@ -388,3 +388,7 @@ details ul { padding-left: 20px; }
 .qblock { margin-bottom: 12px; }
 .qblock .options { margin-top: 10px; }
 @media (max-width: 560px) { .line { max-width: 92%; } }
+
+/* ===== Účet ===== */
+.account-form { display: flex; flex-direction: column; gap: 8px; max-width: 460px; }
+.field { font: inherit; color: var(--text); background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; }
