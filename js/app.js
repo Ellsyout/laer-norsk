@@ -29,7 +29,7 @@ const TROLL = `<svg viewBox="0 0 120 130" aria-label="Trolli">
 </svg>`;
 
 /* ---------- Slovíčka ---------- */
-const PHRASE_TOPICS = new Set(['kafe', 'butikk', 'vei', 'prat', 'lege']);
+const PHRASE_TOPICS = new Set(['kafe', 'butikk', 'vei', 'prat', 'lege', 'telefon', 'kontor', 'folelser2']);
 const ALL = [];
 TOPICS.forEach(t => t.words.forEach((w, i) => ALL.push({
   id: t.id + ':' + i, topic: t.id, no: w[0], cz: w[1], pron: w[2] || '', spoken: w[3] || '', note: w[4] || ''
@@ -239,7 +239,7 @@ const routes = {
   flash: renderFlash, quiz: renderQuiz, write: renderWrite, listen: renderListen, match: renderMatch,
   build: renderBuild, spoken: renderSpokenQuiz, blitz: renderBlitz,
   gap: renderGap, order: renderOrder, gender: renderGender, tf: renderTF, dict: t => renderWrite(t, 'dict'), troll: renderTroll,
-  slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile
+  plan: renderPlan, slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile
 };
 const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll'];
 function currentRoute() { const r = (location.hash.slice(1) || 'home').split('/')[0]; return routes[r] ? r : 'home'; }
@@ -279,7 +279,8 @@ function renderHome() {
   const L = levelInfo(S.xp), due = dueWords().length, wod = wordOfDay();
   const todayXp = S.today.date === dayStr() ? S.today.xp : 0;
   const goalPct = Math.min(100, Math.round(todayXp / S.goal * 100));
-  const next = TOPICS.find(t => topicProgress(t) < 80) || TOPICS[0];
+  const wk = currentWeek();
+  const next = topicById[PLAN[wk][1].find(id => topicProgress(topicById[id]) < 70) || PLAN[wk][1][0]];
   app.innerHTML = `
   <section class="hero card">
     <div class="mascot" id="mascot" title="Klikni na mě!">${TROLL}</div>
@@ -310,6 +311,7 @@ function renderHome() {
     </div>
     <div class="card actions">
       <a class="btn primary" href="#topic/${next.id}">▶️ Pokračovat: ${next.icon} ${esc(next.name)}</a>
+      <a class="btn" href="#plan">🗓️ Plán na 12 týdnů – teď týden ${wk + 1}: ${esc(PLAN[wk][0])}</a>
       <a class="btn aur" href="#flash">🃏 Opakování kartiček ${due ? `(${due} čeká)` : ''}</a>
       <a class="btn" href="#blitz">⚡ Bleskovka – 60 sekund</a>
       <a class="btn" href="#slang">💬 Jak mluví Norové doopravdy</a>
@@ -940,6 +942,41 @@ function renderTroll() {
   newRound();
 }
 
+/* ---------- Plán na 12 týdnů ---------- */
+const PLAN = [
+  ['Ahoj, Norsko!', ['hilsen', 'tall'], 'Začni stránkou <a href="#pron">Výslovnost</a>. Nauč se pozdravit, poděkovat a počítat do dvaceti.'],
+  ['Já a moje rodina', ['pronomen', 'familie', 'verb'], 'Přečti si gramatiku 1 a 3: členy a slovesa. Zkus o sobě říct 3 věty.'],
+  ['Jídlo a nákupy', ['mat', 'mat2', 'kafe'], 'Objednej si v duchu kafe: „Jeg tar en kaffe, takk.“'],
+  ['Doma', ['hjem', 'bolig', 'farger'], 'Pojmenuj norsky 10 věcí, které vidíš kolem sebe.'],
+  ['Čas', ['tid', 'klokka', 'maned'], 'Řekni norsky, kolik je hodin, kdykoli se podíváš na hodinky.'],
+  ['Spojky a otázky', ['smaord', 'sporsmal', 'prat'], 'Malá slova jsou lepidlo řeči. Teď už poskládáš celé věty – zkus <a href="#build">Skládání vět</a>.'],
+  ['Akce a popis', ['verb2', 'adj', 'folk'], 'Gramatika 4–5: slovosled V2 a zápor. Popiš norsky kamarádku.'],
+  ['Na cestě', ['reise', 'vei', 'land'], 'Představ se: odkud jsi, jaké jazyky mluvíš, kam jedeš.'],
+  ['Příroda a počasí', ['natur', 'vaer2', 'dyr', 'klaer'], 'Každé ráno řekni norsky, jaké je počasí. Norové o něm mluví pořád!'],
+  ['Práce a peníze', ['jobb', 'yrker', 'tall2', 'kontor'], 'Gramatika 6: minulý čas. Řekni, co jsi včera dělala.'],
+  ['Zdraví a telefon', ['kropp', 'helse', 'lege', 'teknologi', 'telefon'], 'Nacvič si telefonát: domluv si schůzku na zítra v pět.'],
+  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky.']
+];
+const weekProgress = w => Math.round(w[1].reduce((s, id) => s + topicProgress(topicById[id]), 0) / w[1].length);
+const currentWeek = () => { const i = PLAN.findIndex(w => weekProgress(w) < 70); return i < 0 ? PLAN.length - 1 : i; };
+function renderPlan() {
+  const cur = currentWeek();
+  app.innerHTML = `
+    <div class="page-head"><div class="emoji">🗓️</div><div><h1>Plán na 12 týdnů</h1><p class="muted">Od nuly k tomu, že se v Norsku domluvíš (úroveň A2). Stačí 20–30 minut denně.</p></div></div>
+    <div class="card info"><p>💡 <b>Jak na to:</b> každý týden projdi jeho lekce, poslechni si slovíčka a procvičuj kartičky,
+    dokud nebudeš mít týden aspoň na 70 %. Opakování kartiček dělej <b>každý den</b> – to je tajemství, proč si slova zapamatuješ.
+    A mluv nahlas, i když tě nikdo neslyší!</p></div>
+    <div class="plan">${PLAN.map((w, i) => {
+      const p = weekProgress(w);
+      return `<div class="card plan-week ${i === cur ? 'current' : ''} ${p >= 70 ? 'done' : ''}">
+        <div class="plan-num">${p >= 70 ? '✓' : i + 1}</div>
+        <div class="plan-body"><h3>Týden ${i + 1}: ${w[0]} ${i === cur ? '<span class="now">teď</span>' : ''}</h3>
+          <div class="row">${w[1].map(id => { const t = topicById[id]; return `<a class="btn small" href="#topic/${id}">${t.icon} ${esc(t.name)} <small>${topicProgress(t)} %</small></a>`; }).join('')}</div>
+          <p class="muted" style="margin:8px 0 0">${w[2]}</p>
+          <div class="bar"><i style="width:${p}%"></i></div></div></div>`;
+    }).join('')}</div>`;
+}
+
 /* ---------- Hovorová norština ---------- */
 function renderSlang() {
   if (!S.flags.slang) { S.flags.slang = true; addXP(5); }
@@ -1020,8 +1057,13 @@ function renderProfile() {
       </div>
     </div>
     ${NO_VOICES.length ? '' : `<div class="card info" style="margin-top:14px"><h3>🔊 Jak získat norský hlas</h3>
-      <ul><li><b>Nejjednodušší:</b> otevři aplikaci v <b>Microsoft Edge</b> – má kvalitní norské hlasy zdarma.</li>
-      <li><b>Windows:</b> Nastavení → Čas a jazyk → Řeč → Přidat hlasy → Norština (bokmål). Pak restartuj prohlížeč.</li>
+      ${/OPR\//.test(navigator.userAgent) ? `<p><b>Používáš Operu.</b> Opera čte hlasy, které jsou nainstalované ve Windows. Stačí jednou přidat norštinu:</p>
+      <ol><li>Stiskni <b>Win + I</b> (Nastavení Windows) → <b>Čas a jazyk</b> → <b>Řeč</b>.</li>
+      <li>U „Spravovat hlasy“ klikni na <b>Přidat hlasy</b>, vyhledej <b>norština</b> / <b>Norsk (bokmål)</b> a nainstaluj.</li>
+      <li>Úplně zavři Operu (i ikonu v liště) a znovu ji otevři.</li>
+      <li>Vrať se sem – v poli <b>Hlas</b> uvidíš „Microsoft Jon – Norwegian“. Klikni na ▶️ Test.</li></ol>` : ''}
+      <ul><li><b>Nejkvalitnější hlasy:</b> otevři aplikaci v <b>Microsoft Edge</b> – má přirozené norské hlasy zdarma (Pernille, Finn).</li>
+      <li><b>Windows (Opera, Chrome, Firefox):</b> Nastavení → Čas a jazyk → Řeč → Přidat hlasy → Norština (bokmål). Pak prohlížeč úplně zavři a otevři.</li>
       <li><b>Android:</b> Nastavení → Převod textu na řeč → Google → nainstalovat norštinu.</li>
       <li><b>iPhone / Mac:</b> Nastavení → Zpřístupnění → Předčítání → Hlasy → Norština.</li></ul></div>`}
     <h3 class="section-title">Odznaky (${S.ach.length} / ${ACH.length})</h3>

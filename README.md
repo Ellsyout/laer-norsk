@@ -3,7 +3,7 @@
 Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od začátku.
 
 ## Co v ní je
-- **25 lekcí, přes 430 slovíček a frází**: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
+- **42 lekcí, přes 820 slovíček a frází** a **plán na 12 týdnů** k úrovni A2: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
 - **Výslovnost** s ukázkami (å, ø, æ, kj, skj…)
 - **Hovorová norština**: zkratky, slang, citoslovce a tabulka nářečí
 - **Gramatika** v 8 krátkých lekcích
