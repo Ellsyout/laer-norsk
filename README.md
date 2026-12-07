@@ -13,7 +13,9 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 - **Gramatika** ve 20 lekcích + tabulka nepravidelných sloves
 - **17 cvičení**: množné číslo, slovesné tvary, určitý tvar, kartičky s chytrým opakováním, kvíz, psaní, diktát, poslech, spojovačka na čas, skládání vět, doplň větu, slovosled, člen en/ei/et, spisovně × hovorově, Bleskovka, Pravda, nebo lež? a šibenice Kozel a troll
 - **Trénink na míru**: sešit chyb, vlastní a oblíbená slovíčka, čísla, ceny, hodiny a data, rozlišování podobných zvuků (lys × lus)
-- XP, úrovně, série dní, denní cíl, 31 odznaků a přehled posledních 7 dní
+- **Rozhovory na výběr**: 5 situací (kavárna, soused, obchod, lékař, nádraží), kde odpovídáš ty a rozhovor se větví
+- **Poslech bez rukou** do sluchátek, **překlad celých vět**, **gramatická cvičení** (předložky, přídavná jména, zájmena) a **zkouška nanečisto A2** (čtení, poslech, gramatika, psaní)
+- XP, úrovně, série dní, denní cíl, 37 odznaků a přehled posledních 7 dní
 - **Přihlášení e-mailem** (Firebase): postup se zálohuje a je stejný v počítači i v mobilu
 - Kultura: koselig, dugnad, hytte, 17. mai…
 

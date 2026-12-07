@@ -56,7 +56,7 @@ const DEF = {
   xp: 0, streak: 0, lastDay: null, today: { date: null, xp: 0 }, goal: 30,
   words: {}, ach: [], best: { match: null, blitz: 0 }, flags: {},
   dialogs: {}, tests: {}, sel: 'all', cardDir: 'no', voice: '', rate: 0.9, autoSpeak: true,
-  history: {}, reads: {}, custom: [], fav: []
+  history: {}, reads: {}, custom: [], fav: [], roles: {}, exams: []
 };
 let S;
 try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); }
@@ -145,7 +145,13 @@ const ACH = [
   { id: 'num', icon: '🔢', name: 'Počtářka', desc: 'Čísla a čas bez chyby', test: () => S.flags.numPerfect },
   { id: 'ear', icon: '🎧', name: 'Hudební sluch', desc: 'Těžké zvuky bez chyby', test: () => S.flags.soundPerfect },
   { id: 'week300', icon: '📈', name: 'Silný týden', desc: '300 XP za 7 dní', test: () => sumDays(0, 7) >= 300 },
-  { id: 'goal7', icon: '🗓️', name: 'Splněný týden', desc: 'Denní cíl 7 dní po sobě', test: () => [0, 1, 2, 3, 4, 5, 6].every(i => (S.history[daysAgo(i)] || 0) >= S.goal) }
+  { id: 'goal7', icon: '🗓️', name: 'Splněný týden', desc: 'Denní cíl 7 dní po sobě', test: () => [0, 1, 2, 3, 4, 5, 6].every(i => (S.history[daysAgo(i)] || 0) >= S.goal) },
+  { id: 'role3', icon: '💬', name: 'Upovídaná', desc: 'Dokonči 3 rozhovory', test: () => Object.keys(S.roles).length >= 3 },
+  { id: 'transl20', icon: '✍️', name: 'Překladatelka', desc: 'Přelož správně 20 vět', test: () => (S.flags.transl || 0) >= 20 },
+  { id: 'gram', icon: '📐', name: 'Gramatička', desc: 'Gramatické cvičení 10/10', test: () => S.flags.gramPerfect },
+  { id: 'hf100', icon: '🎧', name: 'Ucho na cestách', desc: 'Poslech bez rukou: 100 slov', test: () => (S.flags.hf || 0) >= 100 },
+  { id: 'exam', icon: '📝', name: 'Zkouška nanečisto', desc: 'Zkouška A2 na 60 % a víc', test: () => (S.exams || []).some(x => x.p >= 60) },
+  { id: 'exam80', icon: '🏅', name: 'Připravená na A2', desc: 'Zkouška A2 na 80 % a víc', test: () => (S.exams || []).some(x => x.p >= 80) }
 ];
 function checkAch() {
   ACH.forEach(a => {
@@ -216,10 +222,11 @@ function voiceInfo() {
   if (!all.length) return '🔍 Prohlížeč zatím nenabídl žádné hlasy. Zkus ▶️ Test – na mobilu může mluvit i bez hlasu v seznamu.';
   return `🔍 Prohlížeč nabízí ${all.length} hlasů, z toho norských: ${NO_VOICES.length}.`;
 }
+const ttsClean = text => String(text).replace(/…|\.\.\./g, '').replace(/\s*\/\s*/g, ', ').replace(/[()«»]/g, '').replace(/'/g, '');
 let warnedVoice = false;
 function speak(text, rate) {
   if (!('speechSynthesis' in window)) { toast('Tvůj prohlížeč neumí přehrávat řeč 😢'); return; }
-  const clean = String(text).replace(/…|\.\.\./g, '').replace(/\s*\/\s*/g, ', ').replace(/[()]/g, '').replace(/'/g, '');
+  const clean = ttsClean(text);
   const u = new SpeechSynthesisUtterance(clean);
   u.lang = 'nb-NO'; u.rate = rate || S.rate;
   const v = pickVoice(); if (v) u.voice = v;
@@ -312,9 +319,10 @@ const routes = {
   gap: renderGap, order: renderOrder, gender: renderGender, tf: renderTF, dict: t => renderWrite(t, 'dict'), troll: renderTroll, verbs: renderVerbs, def: renderDef, plural: renderPlural, test: renderTest,
   slovnik: renderLexicon, dialogs: renderDialogs, dialog: renderDialog,
   plan: renderPlan, slang: renderSlang, grammar: renderGrammar, pron: renderPron, culture: renderCulture, profile: renderProfile,
-  cteni: renderReading, text: renderText, moje: renderMine, chyby: renderMistakes, tall: renderNumbers, lyder: renderSounds
+  cteni: renderReading, text: renderText, moje: renderMine, chyby: renderMistakes, tall: renderNumbers, lyder: renderSounds,
+  poslech: renderHandsfree, rozhovory: renderRoleplays, rozhovor: renderRoleplay, preklad: renderTranslate, gram: renderGram, zkouska: renderExam
 };
-const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll', 'verbs', 'def', 'plural', 'tall', 'lyder', 'moje', 'chyby'];
+const GAME_ROUTES = ['flash', 'quiz', 'write', 'listen', 'match', 'build', 'spoken', 'blitz', 'gap', 'order', 'gender', 'tf', 'dict', 'troll', 'verbs', 'def', 'plural', 'tall', 'lyder', 'moje', 'chyby', 'poslech', 'preklad', 'gram', 'zkouska'];
 function currentRoute() { const r = (location.hash.slice(1) || 'home').split('/')[0]; return routes[r] ? r : 'home'; }
 function router() {
   clearAll();
@@ -322,7 +330,7 @@ function router() {
   const [, ...args] = (location.hash.slice(1) || 'home').split('/');
   const route = currentRoute();
   routes[route](...args.map(decodeURIComponent));
-  const navR = GAME_ROUTES.includes(route) ? 'practice' : route === 'topic' ? 'topics' : route === 'dialog' ? 'dialogs' : route === 'text' ? 'cteni' : route === 'test' ? 'plan' : route;
+  const navR = GAME_ROUTES.includes(route) ? 'practice' : route === 'topic' ? 'topics' : route === 'dialog' ? 'dialogs' : route === 'text' ? 'cteni' : ['rozhovory', 'rozhovor'].includes(route) ? 'dialogs' : route === 'test' ? 'plan' : route;
   $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === navR));
   app.style.animation = 'none'; void app.offsetWidth; app.style.animation = '';
   scrollTo(0, 0);
@@ -390,6 +398,9 @@ function renderHome() {
       ${window.cloud && window.cloud.configured && !window.cloud.user ? '<a class="btn aur" href="#profile">☁️ Přihlas se – postup se zálohuje</a>' : ''}
       <a class="btn" href="#dialogs">🎭 Dialogy – poslechni si celý rozhovor</a>
       <a class="btn" href="#cteni">📖 Čtení – pověsti a texty ze života</a>
+      <a class="btn" href="#rozhovory">💬 Rozhovory – mluvíš ty</a>
+      <a class="btn" href="#poslech">🎧 Poslech bez rukou – do sluchátek</a>
+      <a class="btn" href="#zkouska">📝 Zkouška nanečisto A2</a>
       ${mistakeWords().length ? `<a class="btn" href="#chyby">❌ Sešit chyb (${mistakeWords().length} k opravě)</a>` : ''}
       <a class="btn" href="#slang">💬 Jak mluví Norové doopravdy</a>
     </div>
@@ -480,7 +491,12 @@ const EXTRA = [
   ['chyby', '❌', 'Sešit chyb', 'Slova, ve kterých chybuješ, dokud je neopravíš.'],
   ['moje', '⭐', 'Moje slovíčka', 'Přidej vlastní slova a procvičuj oblíbená.'],
   ['tall', '🔢', 'Čísla a čas', 'Ceny, hodiny a data: poslouchej a vyber.'],
-  ['lyder', '🎧', 'Těžké zvuky', 'lys, nebo lus? Trénuj ucho na podobná slova.']
+  ['lyder', '👂', 'Těžké zvuky', 'lys, nebo lus? Trénuj ucho na podobná slova.'],
+  ['poslech', '🎧', 'Poslech bez rukou', 'Do sluchátek cestou: slovo, pauza, překlad.'],
+  ['rozhovory', '💬', 'Rozhovory', 'Mluvíš ty: vyber odpověď a rozhovor pokračuje.'],
+  ['preklad', '✍️', 'Překlad vět', 'Přelož celou větu do norštiny.'],
+  ['gram', '📐', 'Gramatika', 'Předložky, přídavná jména, zájmena.'],
+  ['zkouska', '📝', 'Zkouška nanečisto A2', 'Čtení, poslech, gramatika a psaní jako u zkoušky.']
 ];
 function renderPractice() {
   const nm = mistakeWords().length;
@@ -1190,6 +1206,7 @@ function renderLexicon() {
 function renderDialogs() {
   app.innerHTML = `
     <div class="page-head"><div class="emoji">🎭</div><div><h1>Dialogy</h1><p class="muted">Skutečné rozhovory z každodenního života. Poslechni si je, přečti a odpověz na otázky.</p></div></div>
+    <a class="card topic-card row" href="#rozhovory" style="margin-bottom:14px"><span class="emoji">💬</span><div><h3 style="margin:0">Rozhovory: teď mluvíš ty</h3><small class="muted">V kavárně, u lékaře, na nádraží… Vybíráš odpovědi a rozhovor pokračuje podle tebe.</small></div></a>
     <div class="grid2" style="margin-top:0">${DIALOGS.map(d => `
       <a class="card topic-card" href="#dialog/${d.id}"><div class="row"><span class="emoji">${d.icon}</span><div>
         <h3 style="margin:0">${esc(d.title)}</h3><div class="no-name">${esc(d.no)}</div></div></div>
@@ -1568,6 +1585,370 @@ function renderSounds(arg) {
     <div class="grid2" style="margin-top:0">${SOUND_PAIRS.map(g => `<div class="card"><h3 style="margin:0 0 4px">${esc(g.title)}</h3><p class="muted" style="margin:0 0 10px">${esc(g.tip)}</p>
       ${g.pairs.map(p => `<div class="pair">${p.map(w => `<button class="interj" data-say="${esc(w[0])}" data-rate="0.8"><b>${esc(w[0])}</b> – ${esc(w[1])} 🔊</button>`).join('<span class="vs">×</span>')}</div>`).join('')}</div>`).join('')}</div>
     <p class="muted"><small>Hlas z prohlížeče není dokonalý: nejlépe zní hlasy v Edge nebo v Androidu. Norská melodie slov (tonémy) se tu trénovat nedá.</small></p>`;
+}
+
+/* =========================================================
+   POSLECH BEZ RUKOU, ROZHOVORY, PŘEKLAD VĚT, GRAMATIKA, ZKOUŠKA
+   ========================================================= */
+const czVoice = () => ('speechSynthesis' in window ? speechSynthesis.getVoices().find(v => /^cs/i.test(v.lang)) : null);
+function speakP(text, lang = 'nb-NO', rate) {
+  return new Promise(res => {
+    if (!('speechSynthesis' in window)) return res();
+    const u = new SpeechSynthesisUtterance(ttsClean(text));
+    u.lang = lang; u.rate = rate || S.rate;
+    const v = lang === 'nb-NO' ? pickVoice() : czVoice(); if (v) u.voice = v;
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    u.onend = u.onerror = fin; setTimeout(fin, 4000 + text.length * 180);
+    speechSynthesis.speak(u);
+  });
+}
+const wait = ms => new Promise(r => later(r, ms));
+
+/* ---------- Poslech bez rukou ---------- */
+function renderHandsfree() {
+  const st = S.hf || (S.hf = { dir: 'no', pause: 3, rep: true, n: 20 });
+  app.innerHTML = `${back()}
+    <div class="page-head"><div class="emoji">🎧</div><div><h1>Poslech bez rukou</h1><p class="muted">Pusť si to do sluchátek cestou, při vaření nebo na procházce. Aplikace řekne slovo norsky, nechá ti chvilku na odpověď a pak řekne překlad.</p></div></div>
+    <div class="card hf-set">
+      <label>Co poslouchat: ${selectHTML().replace('id="sel"', 'id="hfSel"')}</label>
+      <label>Směr: <select id="hfDir"><option value="no">norsky → česky</option><option value="cz">česky → norsky</option></select></label>
+      <label>Pauza na přemýšlení: <select id="hfPause">${[2, 3, 5, 8].map(s => `<option value="${s}">${s} s</option>`).join('')}</select></label>
+      <label>Počet slov: <select id="hfN">${[10, 20, 50, 100].map(s => `<option value="${s}">${s}</option>`).join('')}</select></label>
+      <label><input type="checkbox" id="hfRep"> Norštinu zopakovat pomalu</label>
+    </div>
+    <div class="card hf-card" id="hf">
+      <div class="hf-no" id="hfNo">🎧</div><div class="hf-cz" id="hfCz">Nastav si poslech a zmáčkni Start.</div>
+      <div class="bar" style="margin:14px 0 6px"><i id="hfBar" style="width:0"></i></div><small class="muted" id="hfCnt"></small>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn primary" id="hfGo">▶️ Start</button><button class="btn" id="hfSkip" disabled>⏭️ Další</button></div>
+    </div>
+    <p class="muted"><small>💡 Obrazovka zůstane rozsvícená, aby poslech nepřestal. ${czVoice() ? '' : '⚠️ Nemáš český hlas, překlad nemusí znít dobře. Zvol raději směr „česky → norsky“ nebo jen sleduj text.'}</small></p>`;
+  $('#hfSel').value = S.sel; $('#hfDir').value = st.dir; $('#hfPause').value = st.pause; $('#hfN').value = st.n; $('#hfRep').checked = st.rep;
+  const store = () => { st.dir = $('#hfDir').value; st.pause = +$('#hfPause').value; st.n = +$('#hfN').value; st.rep = $('#hfRep').checked; S.sel = $('#hfSel').value; save(); };
+  $$('.hf-set select, .hf-set input').forEach(el => el.onchange = store);
+  let running = false, paused = false, skip = false, lock = null, heard = 0;
+  const alive = () => $('#hf') && running;
+  const pauseWait = async () => { while (paused && alive()) await wait(250); };
+  const nap = async ms => { const end = Date.now() + ms; while (Date.now() < end && alive() && !skip) await wait(100); };
+  async function run() {
+    const items = sample(getPool($('#hfSel').value), st.n);
+    try { lock = await navigator.wakeLock?.request('screen'); } catch { lock = null; }
+    addEventListener('hashchange', () => { try { lock && lock.release(); } catch { /* nic */ } }, { once: true });
+    for (let i = 0; i < items.length && alive(); i++) {
+      await pauseWait(); skip = false;
+      const w = items[i];
+      $('#hfBar').style.width = (i / items.length * 100) + '%'; $('#hfCnt').textContent = `${i + 1} / ${items.length}`;
+      const first = st.dir === 'no' ? w.no : w.cz;
+      $('#hfNo').textContent = first; $('#hfCz').textContent = '…'; $('#hfCz').classList.add('wait');
+      if (st.dir === 'no') { await speakP(w.no); if (st.rep && !skip) { await nap(700); await speakP(w.no, 'nb-NO', 0.6); } }
+      else await speakP(w.cz, 'cs-CZ', 1);
+      await nap(st.pause * 1000); if (!alive()) break;
+      const second = st.dir === 'no' ? w.cz : w.no;
+      $('#hfCz').textContent = second; $('#hfCz').classList.remove('wait');
+      if (!skip) {
+        if (st.dir === 'no') await speakP(w.cz, 'cs-CZ', 1);
+        else { await speakP(w.no); if (st.rep && !skip) { await nap(700); await speakP(w.no, 'nb-NO', 0.6); } }
+      }
+      heard++; await nap(1300);
+    }
+    if ($('#hf')) {
+      $('#hfBar').style.width = '100%';
+      if (heard) { addXP(heard); S.flags.hf = (S.flags.hf || 0) + heard; save(); checkAch(); }
+      $('#hfNo').textContent = '🎉'; $('#hfCz').classList.remove('wait');
+      $('#hfCz').textContent = heard ? `Hotovo! Slyšela jsi ${heard} slov (+${heard} XP).` : 'Zastaveno.';
+      $('#hfGo').textContent = '▶️ Znovu'; $('#hfSkip').disabled = true;
+    }
+    running = false; paused = false; heard = 0;
+    try { lock && lock.release(); } catch { /* nic */ }
+  }
+  $('#hfGo').onclick = () => {
+    if (!running) { running = true; $('#hfGo').textContent = '⏸️ Pauza'; $('#hfSkip').disabled = false; run(); return; }
+    paused = !paused; $('#hfGo').textContent = paused ? '▶️ Pokračovat' : '⏸️ Pauza';
+    if (paused) speechSynthesis.cancel();
+  };
+  $('#hfSkip').onclick = () => { skip = true; speechSynthesis.cancel(); };
+}
+
+/* ---------- Rozhovory na výběr ---------- */
+function renderRoleplays() {
+  app.innerHTML = `${back('#dialogs', 'Dialogy')}
+    <div class="page-head"><div class="emoji">💬</div><div><h1>Rozhovory</h1><p class="muted">Tentokrát mluvíš ty. Nor ti něco řekne a ty vybereš odpověď. Podle toho, co zvolíš, pokračuje rozhovor dál.</p></div></div>
+    <div class="grid2" style="margin-top:0">${ROLEPLAYS.map(r => `
+      <a class="card topic-card" href="#rozhovor/${r.id}"><div class="row"><span class="emoji">${r.icon}</span><div>
+        <h3 style="margin:0">${esc(r.title)}</h3><div class="no-name">${esc(r.no)}</div></div></div>
+        <p class="muted" style="margin:8px 0 4px">${esc(r.setting)}</p>
+        <small><span class="lvl">${r.level}</span>${S.roles[r.id] != null ? ` · ✓ napoprvé správně ${S.roles[r.id]} %` : ''}</small></a>`).join('')}</div>`;
+}
+function renderRoleplay(id) {
+  const r = ROLEPLAYS.find(x => x.id === id);
+  if (!r) return renderRoleplays();
+  let first = 0, total = 0, missed = false;
+  app.innerHTML = `${back('#rozhovory', 'Všechny rozhovory')}
+    <div class="page-head"><div class="emoji">${r.icon}</div><div><h1>${esc(r.title)}</h1><p class="muted"><i>${esc(r.no)}</i> · ${esc(r.setting)}</p></div></div>
+    <div class="row" style="margin-bottom:10px"><button class="btn" id="hint">👁️ Česky: ne</button><button class="btn" id="restart">🔁 Začít znovu</button></div>
+    <div class="dialog hide-cz" id="chat"></div>
+    <div id="choices"></div><div class="feedback" id="rfb"></div><div id="rres"></div>`;
+  const chat = $('#chat');
+  chat.onclick = e => { const l = e.target.closest('.line'); if (l && !e.target.closest('[data-say]')) l.classList.toggle('show'); };
+  const add = (who, no, cz, right) => {
+    chat.insertAdjacentHTML('beforeend', `<div class="line ${right ? 'right' : ''}"><div class="who">${esc(who)}</div>
+      <div class="bubble2"><div class="lno">${esc(no)} <button class="mini" data-say="${esc(no)}" title="Přehrát">🔊</button></div><div class="lcz">${esc(cz)}</div></div></div>`);
+  };
+  const showCz = () => !chat.classList.contains('hide-cz');
+  function step(key) {
+    const n = r.nodes[key];
+    add(r.who, n.npc[0], n.npc[1]); speak(n.npc[0]);
+    if (n.end) return finish();
+    missed = false; $('#rfb').textContent = ''; $('#rfb').className = 'feedback';
+    $('#choices').innerHTML = `<div class="label center muted" style="margin:6px 0">Co odpovíš?</div><div class="options">${shuffle(n.opts).map(o =>
+      `<button class="opt" data-o="${esc(o[0])}">${esc(o[0])}<small class="ocz" ${showCz() ? '' : 'hidden'}>${esc(o[1])}</small></button>`).join('')}</div>`;
+    $$('#choices .opt').forEach(b => b.onclick = e => {
+      const o = n.opts.find(x => x[0] === b.dataset.o);
+      if (!o[2]) {
+        b.classList.add('wrong'); b.disabled = true; missed = true;
+        $('#rfb').className = 'feedback bad'; $('#rfb').innerHTML = '🤔 ' + esc(o[3] || 'Tohle se sem nehodí.');
+        return;
+      }
+      total++; if (!missed) { first++; addXP(5, e); }
+      $('#choices').innerHTML = ''; $('#rfb').textContent = '';
+      add('Ty', o[0], o[1], true); speak(o[0]);
+      chat.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      later(() => { step(o[2]); chat.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 900 + o[0].length * 55);
+    });
+  }
+  function finish() {
+    const pct = total ? Math.round(first / total * 100) : 100;
+    S.roles[r.id] = Math.max(S.roles[r.id] || 0, pct); save(); checkAch();
+    if (pct === 100) confetti();
+    const next = ROLEPLAYS[(ROLEPLAYS.indexOf(r) + 1) % ROLEPLAYS.length];
+    $('#choices').innerHTML = '';
+    $('#rres').innerHTML = `<div class="card center" style="margin-top:14px"><h3>${pct === 100 ? 'Perfektní rozhovor! 🤩' : 'Rozhovor zvládnutý! 👏'}</h3>
+      <p class="muted">Napoprvé správně ${first} z ${total} odpovědí. Zkus to znovu a vyber jiné odpovědi, rozhovor se může vyvinout jinak.</p>
+      <div class="row" style="justify-content:center"><button class="btn" id="again2">🔁 Znovu</button><a class="btn primary" href="#rozhovor/${next.id}">➡️ ${esc(next.title)}</a></div></div>`;
+    $('#again2').onclick = () => router();
+  }
+  $('#hint').onclick = () => {
+    chat.classList.toggle('hide-cz'); $('#hint').textContent = '👁️ Česky: ' + (showCz() ? 'ano' : 'ne');
+    $$('.ocz').forEach(x => { x.hidden = !showCz(); });
+  };
+  $('#restart').onclick = () => router();
+  step('start');
+}
+
+/* ---------- Překlad vět ---------- */
+function sentencePool() {
+  const seen = new Set(), out = [];
+  const push = (no, cz, alts, id) => { const k = norm(no); if (seen.has(k) || no.includes('…')) return; seen.add(k); out.push({ no, cz, alts, id }); };
+  SENTENCES.forEach(([no, cz]) => push(no, cz, [no]));
+  ALL.filter(w => isSentence(w) && w.topic !== 'moje').forEach(w => {
+    const vs = w.no.split('/').map(s => s.trim()).filter(Boolean);
+    if (!/[.?!]$/.test(vs[0]) || vs[0].split(' ').length < 2) return;
+    push(vs[0], w.cz, [...vs, ...(w.spoken ? w.spoken.split('/').map(s => s.trim()) : [])], w.id);
+  });
+  return out;
+}
+function checkSentence(input, alts) {
+  const ni = norm(input); if (!ni) return 'bad';
+  const cs = alts.map(norm);
+  if (cs.includes(ni)) return 'ok';
+  if (cs.some(c => lev(c, ni) <= Math.max(1, Math.floor(c.length / 12)))) return 'close';
+  const bag = s => s.split(' ').sort().join(' ');
+  if (cs.some(c => bag(c) === bag(ni))) return 'order';
+  return 'bad';
+}
+function renderTranslate() {
+  const items = sample(sentencePool(), 8);
+  let i = 0, score = 0, xp = 0, answered = false, hints = 0;
+  app.innerHTML = `<div class="game">${back()}
+    <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div></div>
+    <div class="card prompt"><div class="label">Přelož do norštiny</div><div class="q" id="q"></div>
+      <small class="muted">Velká písmena ani tečku řešit nemusíš. aa = å, oe = ø, ae = æ. Věta jde často přeložit víc způsoby a aplikace zná jen některé, takže porovnej svou verzi se správnou.</small></div>
+    <div class="spacer"></div>
+    <input type="text" class="answer-input" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="napiš celou větu norsky…">
+    <div class="keys">${['æ', 'ø', 'å'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button class="btn" id="hint">💡 Další slovo</button><button class="btn primary" id="go">Zkontrolovat ↵</button></div>
+    <div class="feedback" id="fb"></div></div>`;
+  const inp = $('#inp');
+  $$('.keys button').forEach(b => b.onclick = () => {
+    const s = inp.selectionStart, e = inp.selectionEnd;
+    inp.value = inp.value.slice(0, s) + b.dataset.k + inp.value.slice(e); inp.focus(); inp.setSelectionRange(s + 1, s + 1);
+  });
+  function show() {
+    if (i >= items.length) return showResult({ score, total: items.length, xp, again: '#preklad' });
+    const it = items[i]; answered = false; hints = 0;
+    $('#q').textContent = it.cz; inp.value = ''; inp.className = 'answer-input'; inp.disabled = false; inp.focus();
+    $('#fb').innerHTML = ''; $('#fb').className = 'feedback'; $('#go').textContent = 'Zkontrolovat ↵';
+    $('#pb').style.width = (i / items.length * 100) + '%'; $('#cnt').textContent = `Překlad vět · ${i + 1} / ${items.length}`;
+  }
+  $('#hint').onclick = () => {
+    if (answered) return;
+    const words = items[i].no.split(' '); hints = Math.min(words.length, hints + 1);
+    $('#fb').className = 'feedback close'; $('#fb').textContent = 'Začátek: ' + words.slice(0, hints).join(' ') + ' …';
+  };
+  function check(e) {
+    if (answered) { i++; return show(); }
+    const it = items[i], r = checkSentence(inp.value, it.alts);
+    answered = true; inp.disabled = true;
+    const target = new Set(norm(it.no).split(' '));
+    const mine = inp.value.trim().split(/\s+/).filter(Boolean);
+    const mineN = new Set(mine.map(norm));
+    const yours = mine.map(w => target.has(norm(w)) ? esc(w) : `<span class="wrongw">${esc(w)}</span>`).join(' ');
+    const right = it.no.split(' ').map(w => mineN.has(norm(w)) ? esc(w) : `<b class="missw">${esc(w)}</b>`).join(' ');
+    if (r === 'ok' || r === 'close') {
+      score++; const g = Math.max(4, (r === 'ok' ? 15 : 10) - hints * 3); xp += g; addXP(g, e);
+      S.flags.transl = (S.flags.transl || 0) + 1; save(); checkAch();
+      inp.className = 'answer-input ok'; $('#fb').className = 'feedback ' + (r === 'ok' ? 'ok' : 'close');
+      $('#fb').innerHTML = (r === 'ok' ? 'Riktig! ✅' : 'Skoro! Malý překlep 😉') + `<br><b>${esc(it.no)}</b>`;
+    } else {
+      inp.className = 'answer-input bad'; $('#fb').className = 'feedback bad';
+      $('#fb').innerHTML = (r === 'order' ? '🔀 Slova máš správně, jen <b>pořadí</b> ne. Pamatuj: sloveso je na 2. místě (V2).<br>' : '')
+        + (mine.length ? `<small>Tvoje: ${yours}</small><br>` : '') + `Správně: ${right}`;
+    }
+    if (it.id) markWord(it.id, r === 'ok' || r === 'close');
+    speak(it.no); $('#go').textContent = 'Další →'; $('#go').focus();
+  }
+  $('#go').onclick = check;
+  inp.onkeydown = e => { if (e.key === 'Enter') check(e); };
+  keyHandler = e => { if (e.key === 'Enter' && answered) { e.preventDefault(); check(e); } };
+  show();
+}
+
+/* ---------- Gramatická cvičení ---------- */
+const gapHTML = s => esc(s).replace('___', '<span class="gap">___</span>');
+function genPrep(q) {
+  return { q: gapHTML(q[0]), hint: q[2], answer: q[1], options: shuffle([q[1], ...sample(PREPS.filter(p => p !== q[1] && !(q[4] || []).includes(p)), 3)]),
+    alsoOk: q[4], explain: q[3], full: q[0].replace('___', q[1]) };
+}
+function genAdj() {
+  const nn = ADJ_NOUNS[rnd(0, ADJ_NOUNS.length - 1)], A = ADJ[nn[5][rnd(0, nn[5].length - 1)]];
+  const [art, noun, pl, def, cz] = nn, kind = ['ind', 'ind', 'pl', 'def'][rnd(0, 3)];
+  let phrase, ans, explain;
+  if (kind === 'ind') {
+    phrase = `${art} ___ ${noun}`; ans = art === 'et' ? A[1] : A[0];
+    explain = art === 'et' ? (A[1] === A[0] ? `Rod et dostává -t, ale ${A[0]} ho nemá (-ig, -sk zůstávají).` : 'Rod et: přídavné jméno dostane -t.') : 'Rod en/ei: základní tvar.';
+  } else if (kind === 'pl') { phrase = `to ___ ${pl}`; ans = A[2]; explain = 'Množné číslo: přídavné jméno končí na -e.'; }
+  else { phrase = `${art === 'et' ? 'det' : 'den'} ___ ${def}`; ans = A[2]; explain = `Určitý tvar: ${art === 'et' ? 'det' : 'den'} + tvar na -e + podstatné jméno s koncovkou.`; }
+  return { q: gapHTML(phrase), hint: `${A[3]} · ${cz}`, answer: ans, options: shuffle([...new Set(A.slice(0, 3))]), explain, full: phrase.replace('___', ans) };
+}
+function genPron(q) {
+  return { q: gapHTML(q[0]), hint: q[3], answer: q[1], options: shuffle([q[1], ...q[2]]), alsoOk: q[5], explain: q[4], full: q[0].replace('___', q[1]) };
+}
+const GRAM_MODES = {
+  prep: { icon: '📍', name: 'Předložky', desc: 'i, på, til, med… Kdy které?', make: () => sample(PREP_Q, 10).map(genPrep) },
+  adj: { icon: '🎨', name: 'Přídavná jména', desc: 'en stor bil · et stort hus · store biler', make: () => Array.from({ length: 10 }, genAdj) },
+  pron: { icon: '👤', name: 'Zájmena', desc: 'jeg/meg, min/mitt/mine, sin × hennes', make: () => sample(PRON_Q, 10).map(genPron) }
+};
+function renderGram(mode) {
+  const M = GRAM_MODES[mode];
+  if (!M) {
+    app.innerHTML = `${back()}
+      <div class="page-head"><div class="emoji">📐</div><div><h1>Gramatická cvičení</h1><p class="muted">Tři věci, ve kterých Češi v norštině chybují nejčastěji.</p></div></div>
+      <div class="grid">${Object.entries(GRAM_MODES).map(([k, m]) => `<a class="card ex-card" href="#gram/${k}"><div class="emoji">${m.icon}</div><h3>${m.name}</h3><small>${m.desc}</small></a>`).join('')}</div>
+      <div class="grid2">
+        <div class="card"><h3 style="margin-top:0">📍 Předložky v kostce</h3><ul style="margin:0;padding-left:18px">
+          <li><b>i</b>: města a země, uvnitř, měsíce, doba trvání (i Oslo, i mai, i to år)</li>
+          <li><b>på</b>: povrch, místa jako kavárna/škola/práce, dny (på bordet, på kafé, på mandag)</li>
+          <li><b>til</b>: kam (til Bergen) · <b>fra</b>: odkud · <b>med</b>: s, dopravním prostředkem</li></ul></div>
+        <div class="card"><h3 style="margin-top:0">🎨 Přídavná jména v kostce</h3>
+          <div class="table-wrap"><table><tr><th>en/ei</th><th>et</th><th>množné / určité</th></tr>
+          <tr><td><span class="say">en stor bil</span></td><td><span class="say">et stort hus</span></td><td><span class="say">store biler</span></td></tr>
+          <tr><td><span class="say">ei ny bok</span></td><td><span class="say">et nytt eple</span></td><td><span class="say">den nye boka</span></td></tr></table></div>
+          <small>Výjimky: -ig a -sk nemají -t (et billig hus, et norsk ord).</small></div>
+      </div>`;
+    return;
+  }
+  const qs = M.make().map(g => ({
+    prompt: `<div class="label">${M.name}</div><div class="q">${g.q}</div><div class="muted">${esc(g.hint)}</div>`,
+    fixed: true, options: g.options, answer: g.answer, wrong: [], alsoOk: g.alsoOk, explain: esc(g.explain), sayAfter: g.full
+  }));
+  mcGame({ title: M.name, questions: qs, again: '#gram/' + mode, xpPer: 10,
+    onEnd: (s, t) => { if (s === t) { S.flags.gramPerfect = true; checkAch(); } } });
+}
+
+/* ---------- Zkouška nanečisto A2 ---------- */
+function renderExam(arg) {
+  if (arg !== 'start') {
+    const hist = (S.exams || []).slice(-5).reverse();
+    app.innerHTML = `${back()}
+      <div class="page-head"><div class="emoji">📝</div><div><h1>Zkouška nanečisto A2</h1><p class="muted">Cvičný test podle oficiální zkoušky Norskprøve: čtení, poslech, slovíčka a gramatika, psaní. Výsledek je jen orientační.</p></div></div>
+      <div class="card info"><h3 style="margin-top:0">Jak to probíhá</h3><ol style="margin:0;padding-left:18px">
+        <li><b>Čtení</b>: 2 krátké texty, 6 otázek</li>
+        <li><b>Poslech</b>: 3 nahrávky, 6 otázek (pustit si je můžeš kolikrát chceš)</li>
+        <li><b>Slovíčka a gramatika</b>: 12 otázek</li>
+        <li><b>Psaní</b>: krátká zpráva. Tu si zhodnotíš sama podle vzoru.</li></ol>
+        <p style="margin:10px 0 0">Odpovědi se vyhodnotí až na konci, jako u skutečné zkoušky. Počítej asi s 20 minutami.</p>
+        <a class="btn primary" href="#zkouska/start" style="margin-top:12px">📝 Začít zkoušku</a></div>
+      ${hist.length ? `<h3 class="section-title">Tvoje výsledky</h3><div class="card">${hist.map(h => `<div class="row" style="justify-content:space-between"><span>${new Date(h.d).toLocaleDateString('cs')}</span><b style="color:${h.p >= 80 ? 'var(--green)' : h.p >= 60 ? 'var(--gold)' : '#ff9aa8'}">${h.p} %</b></div>`).join('')}</div>` : ''}`;
+    return;
+  }
+  const qs = [];
+  const block = (sec, q) => { const i = qs.push({ sec, ...q }) - 1; return i; };
+  const reads = sample(EXAM_READ, 2), listens = sample(EXAM_LISTEN, 3), write = EXAM_WRITE[rnd(0, EXAM_WRITE.length - 1)];
+  const mcq = (sec, q) => ({ q: esc(q[0]), answer: q[1], options: shuffle(q.slice(1)) });
+  const qHTML = i => { const q = qs[i]; return `<div class="card qblock" data-i="${i}"><b>${i + 1}. ${q.q}</b>${q.hint ? ` <span class="muted">${esc(q.hint)}</span>` : ''}
+    <div class="options">${q.options.map(o => `<button class="opt" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div><div class="qexp"></div></div>`; };
+  let html = `${back('#zkouska', 'Zkouška')}<div class="page-head"><div class="emoji">📝</div><div><h1>Zkouška nanečisto A2</h1><p class="muted">Odpověz na všechno a dole klikni na Vyhodnotit.</p></div></div>`;
+  html += `<h3 class="section-title">1 · Čtení</h3>`;
+  reads.forEach(t => { html += `<div class="card exam-text"><h3 style="margin-top:0">${esc(t.title)}</h3><p style="margin:0">${esc(t.text)}</p></div>`; t.q.forEach(q => { html += qHTML(block('read', mcq('read', q))); }); });
+  html += `<h3 class="section-title">2 · Poslech</h3>`;
+  listens.forEach((t, k) => {
+    html += `<div class="card row"><b>Nahrávka ${k + 1}</b><button class="btn small" data-say="${esc(t.text)}">🔊 Přehrát</button><button class="btn small" data-say="${esc(t.text)}" data-rate="0.65">🐢 Pomalu</button>
+      <div class="transcript" hidden>📄 ${esc(t.text)}</div></div>`;
+    t.q.forEach(q => { html += qHTML(block('listen', mcq('listen', q))); });
+  });
+  html += `<h3 class="section-title">3 · Slovíčka a gramatika</h3>`;
+  const words = sample(ALL.filter(w => !isSentence(w) && w.topic !== 'moje'), 4);
+  words.forEach(w => { html += qHTML(block('gram', { q: `Jak se norsky řekne „${esc(w.cz)}“?`, answer: w.no, options: shuffle([w.no, ...distractors(w, 'no')]) })); });
+  [...sample(PREP_Q, 3).map(genPrep), ...Array.from({ length: 3 }, genAdj), ...sample(PRON_Q, 2).map(genPron)]
+    .forEach(g => { html += qHTML(block('gram', g)); });
+  html += `<h3 class="section-title">4 · Psaní</h3>
+    <div class="card"><p style="margin-top:0"><b>${esc(write.task)}</b> <span class="muted">(30–50 slov)</span></p>
+      <textarea class="field write-area" id="wr" placeholder="Piš norsky…" spellcheck="false"></textarea>
+      <div class="row" style="justify-content:space-between"><small class="muted" id="wc">0 slov</small><div class="keys" style="margin:0">${['æ', 'ø', 'å'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div></div>
+      <div id="wmodel" hidden><p class="muted" style="margin-bottom:4px">Vzorová odpověď:</p><p class="say-block">${esc(write.model)} <button class="mini" data-say="${esc(write.model)}">🔊</button></p>
+        <p class="muted" style="margin-bottom:4px">Zkontroluj si:</p>
+        ${['Pozdrav na začátku a podpis na konci', 'Sloveso je ve větě na 2. místě (I morgen <b>kan</b> jeg…)', 'Aspoň 30 slov', 'Odpověděla jsi na všechno ze zadání'].map(c => `<label class="check"><input type="checkbox"> ${c}</label>`).join('')}</div></div>
+    <div class="center" style="margin:18px 0"><button class="btn primary" id="evaluate">✅ Vyhodnotit zkoušku</button></div><div id="eres"></div>`;
+  app.innerHTML = html;
+  const wr = $('#wr');
+  wr.oninput = () => { const n = (wr.value.match(/\S+/g) || []).length; $('#wc').textContent = `${n} slov`; };
+  $$('.keys button').forEach(b => b.onclick = () => {
+    const s = wr.selectionStart, e = wr.selectionEnd;
+    wr.value = wr.value.slice(0, s) + b.dataset.k + wr.value.slice(e); wr.focus(); wr.setSelectionRange(s + 1, s + 1); wr.oninput();
+  });
+  $$('.qblock .opt').forEach(b => b.onclick = () => { if (b.disabled) return; $$('.opt', b.parentNode).forEach(x => x.classList.remove('sel')); b.classList.add('sel'); });
+  let done = false;
+  $('#evaluate').onclick = e => {
+    if (done) return;
+    const missing = $$('.qblock').filter(qb => !$('.opt.sel', qb)).length;
+    if (missing && $('#evaluate').dataset.warned !== '1') {
+      $('#evaluate').dataset.warned = '1'; $('#evaluate').textContent = `⚠️ Chybí ${missing} odpovědí – přesto vyhodnotit`;
+      return;
+    }
+    done = true;
+    const res = { read: [0, 0], listen: [0, 0], gram: [0, 0] };
+    $$('.qblock').forEach(qb => {
+      const q = qs[+qb.dataset.i], sel = $('.opt.sel', qb), ok = sel && (sel.dataset.o === q.answer || (q.alsoOk || []).includes(sel.dataset.o));
+      res[q.sec][1]++; if (ok) res[q.sec][0]++;
+      $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
+      if (sel) { sel.classList.remove('sel'); if (!ok) sel.classList.add('wrong'); }
+      if (q.explain) $('.qexp', qb).innerHTML = `<small>💡 ${esc(q.explain)}</small>`;
+    });
+    $$('.transcript').forEach(t => { t.hidden = false; });
+    $('#wmodel').hidden = false;
+    const good = res.read[0] + res.listen[0] + res.gram[0], all = res.read[1] + res.listen[1] + res.gram[1];
+    const pct = Math.round(good / all * 100);
+    S.exams = [...(S.exams || []), { d: dayStr(), p: pct }].slice(-20); save();
+    addXP(good * 3, e); checkAch();
+    if (pct >= 80) confetti();
+    const bar = (name, [a, b]) => `<div class="exam-bar"><span>${name}</span><div class="bar"><i style="width:${Math.round(a / b * 100)}%"></i></div><b>${a}/${b}</b></div>`;
+    const verdict = pct >= 80 ? 'Výborně! Na úrovni A2 jsi na dobré cestě 🇳🇴' : pct >= 60 ? 'Blízko A2! Zaměř se na části, kde jsi ztratila nejvíc bodů.' : 'Zatím spíš A1. Pokračuj podle plánu a zkus to za pár týdnů znovu.';
+    $('#eres').innerHTML = `<div class="card center"><div class="score">${pct} %</div><h3>${verdict}</h3>
+      ${bar('📖 Čtení', res.read)}${bar('👂 Poslech', res.listen)}${bar('📐 Slovíčka a gramatika', res.gram)}
+      <p class="muted">Psaní si zkontroluj podle vzoru výše. +${good * 3} XP</p>
+      <div class="row" style="justify-content:center"><a class="btn primary" href="#zkouska/start" id="examAgain">🔁 Nová zkouška</a><a class="btn" href="#zkouska">📊 Moje výsledky</a></div></div>`;
+    $('#examAgain').onclick = ev => { ev.preventDefault(); router(); };
+    $('#eres').scrollIntoView({ behavior: 'smooth' });
+  };
 }
 
 /* ---------- Týdenní přehled ---------- */

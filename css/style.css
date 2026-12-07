@@ -426,3 +426,27 @@ details ul { padding-left: 20px; }
 .week small { color: var(--text); min-height: 1.2em; }
 .week span { margin-top: 4px; }
 .art-wrap .art { height: clamp(150px, 28vw, 250px); }
+
+/* ===== Poslech bez rukou ===== */
+.hf-set { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 14px; }
+.hf-set select { margin-left: 4px; }
+.hf-card { text-align: center; padding: 28px 18px; }
+.hf-no { font-size: 2rem; font-weight: 700; min-height: 1.3em; }
+.hf-cz { font-size: 1.25rem; color: var(--aur1); min-height: 1.4em; margin-top: 6px; }
+.hf-cz.wait { color: var(--muted); }
+
+/* ===== Rozhovory, překlad, gramatika, zkouška ===== */
+.opt .ocz { display: block; color: var(--muted); font-size: .85rem; margin-top: 2px; }
+.gap { color: var(--gold); border-bottom: 2px dashed var(--gold); padding: 0 4px; }
+.wrongw { color: #ff9aa8; text-decoration: line-through; }
+.missw { color: var(--gold); }
+.opt.sel { border-color: var(--aur3); background: rgba(37,185,255,.16); }
+.qexp small { display: block; margin-top: 8px; color: var(--muted); }
+.exam-text p { line-height: 1.75; font-size: 1.05rem; }
+.transcript { flex-basis: 100%; color: var(--muted); font-size: .92rem; }
+.write-area { width: 100%; min-height: 130px; resize: vertical; margin-bottom: 6px; line-height: 1.5; }
+.say-block { background: rgba(255,255,255,.05); border-radius: 12px; padding: 10px 12px; margin-top: 0; }
+.check { display: block; margin: 4px 0; }
+.exam-bar { display: grid; grid-template-columns: 190px 1fr 50px; gap: 10px; align-items: center; text-align: left; margin: 8px 0; }
+@media (max-width: 560px) { .exam-bar { grid-template-columns: 1fr 50px; } .exam-bar .bar { grid-column: 1 / -1; grid-row: 2; } }
+.opt .ocz[hidden] { display: none; }
