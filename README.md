@@ -27,3 +27,8 @@ Všechna data jsou v `js/data.js`. Každé slovíčko vypadá takhle:
 ```js
 ["et hus", "dům", "hús", "hovorový tvar", "poznámka"]
 ```
+
+## Licence
+Aplikace je zveřejněná pod licencí **MIT** (viz soubor [LICENSE](LICENSE)). Můžeš ji volně používat, upravovat i šířit, jen v ní ponech informaci o autorství a licenci.
+
+Všechna slovíčka, fráze a texty jsou napsané pro tento projekt. Odkazy na externí zdroje (50LANGUAGES, Ordbøkene, NRK, Klar Tale) jsou jen odkazy, jejich obsah patří jejich autorům.
