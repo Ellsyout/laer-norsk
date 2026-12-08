@@ -977,9 +977,10 @@ function pluralQuestion(w) {
   const cands = defQ ? [n + 'ene', n + 'ne', n + 'a', w.pl[0] + 'ne', n + 'en', n + 'et', w.pl[0]] : [n + 'er', n, n + 'e', n + 'r', n + 'ene', n + 's'];
   const wrong = [...new Set(cands.filter(c => c !== answer))].slice(0, 3);
   return {
-    prompt: `<div class="label">${defQ ? 'Určité množné číslo (ty …)' : 'Množné číslo (víc …)'}</div><div class="q">${esc(w.no)}</div><div class="muted">${esc(w.cz)}</div>`,
+    prompt: `<div class="label">${defQ ? 'Určité množné číslo: ty konkrétní (víc kusů)' : 'Množné číslo: víc kusů'}</div><div class="q">${esc(w.no)}</div><div class="muted">${esc(w.cz)} → ${defQ ? 'ty / ta (konkrétní, víc kusů)' : 'víc kusů (dva, mnoho…)'}</div>
+      <small class="hint-line">💡 ${defQ ? 'en bil → bilene · et hus → husene' : 'en bil → biler · et hus → hus · ei jente → jenter'}</small>`,
     answer, wrong, sayAfter: w.pl.join(', '), wordId: w.id,
-    explain: `${esc(w.no)} – ${esc(w.pl[0])} – ${esc(w.pl[1])}`
+    explain: `${esc(w.no)} – ${esc(w.pl[0])} – ${esc(w.pl[1])} <a href="#grammar/flertall">Vysvětlení</a>`
   };
 }
 function renderPlural(topic) {
@@ -1117,10 +1118,11 @@ function defQuestion(w) {
   const forms = ['en', 'ei', 'et'].map(a => defForm(a, n));
   const answer = defForm(art, n);
   return {
-    prompt: `<div class="label">Jak se řekne „ten / ta / to …“?</div><div class="q">${esc(w.no)}</div><div class="muted">${esc(w.cz)}</div>`,
+    prompt: `<div class="label">Určitý tvar: ten konkrétní, o kterém se ví</div><div class="q">${esc(w.no)}</div><div class="muted">${esc(w.cz)} → ten / ta / to ${esc(w.cz)}</div>
+      <small class="hint-line">💡 Norsky se „ten“ lepí na konec slova: en bil → bil<b>en</b> · ei bok → bok<b>a</b> · et hus → hus<b>et</b></small>`,
     answer, wrong: [...new Set(forms.filter(f => f !== answer))].concat([n + 'ene']).slice(0, 3),
     alsoOk: art === 'ei' ? [defForm('en', n)] : [], wordId: w.id, sayAfter: answer,
-    explain: art === 'ei' ? `Ženský rod: <b>${esc(answer)}</b> (v bokmål jde i ${esc(defForm('en', n))}).` : art === 'et' ? 'Střední rod: + <b>-et</b>' : 'Mužský rod: + <b>-en</b>'
+    explain: (art === 'ei' ? `${esc(w.no)} → <b>${esc(answer)}</b> (ženský rod; v bokmål jde i ${esc(defForm('en', n))}).` : `${esc(w.no)} → <b>${esc(answer)}</b> (${art === 'et' ? 'střední rod: + -et' : 'mužský rod: + -en'}).`) + ` <a href="#grammar/rod">Vysvětlení</a>`
   };
 }
 function renderDef(topic) {

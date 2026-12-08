@@ -464,3 +464,4 @@ details ul { padding-left: 20px; }
 .gram-mis td.bad { color: #ff8a8a; text-decoration: line-through; text-decoration-color: rgba(255,138,138,.5); }
 .gram-card { position: relative; }
 .gram-st { margin-top: 6px; font-size: .85rem; color: var(--aur1); min-height: 1.1em; }
+.hint-line { display: block; margin-top: 8px; color: var(--muted, #9fb0c8); font-size: .82rem; }
