@@ -57,7 +57,7 @@ const DEF = {
   xp: 0, streak: 0, lastDay: null, today: { date: null, xp: 0 }, goal: 30,
   words: {}, ach: [], best: { match: null, blitz: 0 }, flags: {},
   dialogs: {}, tests: {}, sel: 'all', cardDir: 'no', voice: '', rate: 0.9, autoSpeak: true,
-  history: {}, reads: {}, custom: [], fav: [], roles: {}, exams: []
+  history: {}, reads: {}, custom: [], fav: [], roles: {}, exams: [], gram: {}, gramRead: {}
 };
 let S;
 try { S = Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY) || '{}')); }
@@ -155,7 +155,9 @@ const ACH = [
   { id: 'exam80', icon: '🏅', name: 'Připravená na A2', desc: 'Zkouška A2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A2' && x.p >= 80) },
   { id: 'examA1', icon: '🌱', name: 'Úroveň A1', desc: 'Závěrečný test A1 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A1' && x.p >= 80) },
   { id: 'examB1', icon: '🥈', name: 'Úroveň B1', desc: 'Závěrečný test B1 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B1' && x.p >= 80) },
-  { id: 'examB2', icon: '🥇', name: 'Úroveň B2', desc: 'Závěrečný test B2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B2' && x.p >= 80) }
+  { id: 'examB2', icon: '🥇', name: 'Úroveň B2', desc: 'Závěrečný test B2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B2' && x.p >= 80) },
+  { id: 'gram10', icon: '🧠', name: 'Pochopená gramatika', desc: '10 kapitol gramatiky na 80 % a víc', test: () => gramDone() >= 10 },
+  { id: 'gramAll', icon: '🎓', name: 'Profesorka gramatiky', desc: 'Všechny kapitoly gramatiky na 80 % a víc', test: () => gramDone() >= GRAMMAR_GUIDE.length }
 ];
 function checkAch() {
   ACH.forEach(a => {
@@ -609,9 +611,9 @@ function renderFlash(topic) {
 }
 
 /* ---------- Obecná hra s výběrem z možností ---------- */
-function mcGame({ title, questions, again, xpPer = 10, onEnd, extra }) {
+function mcGame({ title, questions, again, xpPer = 10, onEnd, extra, backTo }) {
   let i = 0, score = 0, xp = 0, combo = 0;
-  app.innerHTML = `<div class="game">${back()}
+  app.innerHTML = `<div class="game">${backTo ? back(...backTo) : back()}
     <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div><div class="combo" id="combo"></div></div>
     <div class="card prompt" id="prompt"></div>
     <div class="options" id="opts"></div>
@@ -1317,16 +1319,61 @@ function renderSlang() {
     </table><small>Na západě a severu začínají otázky na <b>k-</b> (ka, kem, kor) místo <b>hv-</b>. Podle toho hned poznáš, odkud kdo je!</small></div>`;
 }
 
-/* ---------- Gramatika ---------- */
-function renderGrammar() {
+/* ---------- Gramatika (průvodce po kapitolách) ---------- */
+const GRAM_LV = [['A1', 'Úplné základy'], ['A2', 'Základy'], ['B1', 'Mírně pokročilí'], ['B2', 'Pokročilí']];
+const gramDone = () => GRAMMAR_GUIDE.filter(g => (S.gram[g.id] || 0) >= 80).length;
+function renderGrammar(id, mode) {
+  const k = GRAMMAR_GUIDE.findIndex(g => g.id === id);
+  if (k < 0) return renderGrammarList();
+  const g = GRAMMAR_GUIDE[k];
+  if (mode === 'quiz') return grammarQuiz(g);
+  S.gramRead[g.id] = 1; save();
+  const prev = GRAMMAR_GUIDE[k - 1], next = GRAMMAR_GUIDE[k + 1], best = S.gram[g.id];
+  app.innerHTML = `${back('#grammar', 'Všechny kapitoly')}
+    <div class="page-head"><div class="emoji">${g.icon}</div><div><h1>${k + 1}. ${esc(g.title)}</h1><p class="muted"><span class="lvl">${g.lv}</span> ${esc(g.desc)}</p></div></div>
+    <div class="card gram-body">${g.html.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, '</table></div>')}</div>
+    <div class="card"><h3 style="margin-top:0">🗣️ Příklady (${g.ex.length})</h3><p class="muted" style="margin-top:0">Klikni na větu a poslechni si ji.</p>
+      <ul class="gram-ex">${g.ex.map(([no, cz]) => `<li><button class="play" data-say="${esc(no)}">🔊</button><div><b class="say">${esc(no)}</b><br><small class="muted">${esc(cz)}</small></div></li>`).join('')}</ul></div>
+    ${g.mistakes.length ? `<div class="card"><h3 style="margin-top:0">⚠️ Na tohle si dej pozor</h3>
+      <div class="table-wrap"><table class="gram-mis"><tr><th>❌ Špatně</th><th>✅ Správně</th><th>Proč</th></tr>
+      ${g.mistakes.map(([bad, ok, why]) => `<tr><td class="bad">${esc(bad)}</td><td><span class="say">${esc(ok)}</span></td><td>${esc(why)}</td></tr>`).join('')}</table></div></div>` : ''}
+    <div class="card"><h3 style="margin-top:0">✏️ Vyzkoušej si to</h3>
+      <p>${g.quiz.length} otázek přímo k této kapitole.${best != null ? ` Tvůj nejlepší výsledek: <b>${best} %</b>${best >= 80 ? ' ✅' : ''}.` : ''}</p>
+      <div class="row"><a class="btn primary" href="#grammar/${g.id}/quiz">✏️ Kvíz ke kapitole</a>${g.drills.map(([h, l]) => `<a class="btn" href="${h}">${l}</a>`).join('')}</div></div>
+    <div class="row" style="justify-content:space-between">
+      ${prev ? `<a class="btn" href="#grammar/${prev.id}">← ${k}. ${esc(prev.title)}</a>` : '<span></span>'}
+      ${next ? `<a class="btn aur" href="#grammar/${next.id}">${k + 2}. ${esc(next.title)} →</a>` : ''}</div>`;
+}
+function renderGrammarList() {
+  const n = GRAMMAR_GUIDE.length, done = gramDone();
+  let num = 0;
   app.innerHTML = `
-    <div class="page-head"><div class="emoji">📐</div><div><h1>Gramatika bez bolení hlavy</h1><p class="muted">Norská gramatika je k začátečníkům laskavá. Klikni na zelená slova a poslechni si je.</p></div></div>
-    ${GRAMMAR.map((g, k) => `<details class="card" ${k === 0 ? 'open' : ''}><summary>${g.title}</summary>${g.html}</details>`).join('')}
+    <div class="page-head"><div class="emoji">📐</div><div><h1>Gramatika bez bolení hlavy</h1><p class="muted">${n} kapitol od úplných základů po B2. Každá má vysvětlení, tabulky, příklady k poslechu, časté chyby a vlastní kvíz.</p></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div><b>Splněné kvízy: ${done} / ${n}</b><br><small class="muted">Kapitola se počítá jako splněná od 80 %.</small></div>
+      <div class="progress" style="flex:1;max-width:320px"><div class="bar"><i style="width:${done / n * 100}%"></i></div></div></div></div>
+    ${GRAM_LV.map(([lv, name]) => `<h2 class="level-title"><span class="lvl">${lv}</span> ${name}</h2>
+      <div class="grid">${GRAMMAR_GUIDE.map((g, i) => [g, i]).filter(([g]) => g.lv === lv).map(([g, i]) => {
+        const best = S.gram[g.id];
+        return `<a class="card ex-card gram-card" href="#grammar/${g.id}"><div class="emoji">${g.icon}</div><h3>${i + 1}. ${esc(g.title)}</h3><small>${esc(g.desc)}</small>
+          <div class="gram-st">${best != null ? (best >= 80 ? `✅ ${best} %` : `✏️ ${best} %`) : S.gramRead[g.id] ? '👀 přečteno' : ''}</div></a>`;
+      }).join('')}</div>`).join('')}
+    <h2 class="level-title">🧰 Příručka a cvičení</h2>
     <details class="card"><summary>📋 Tabulka sloves (${VERB_FORMS.length})</summary>
       <div class="table-wrap"><table><tr><th>Infinitiv</th><th>Přítomný</th><th>Minulý</th><th>Perfektum</th><th>Česky</th></tr>
       ${VERB_FORMS.map(v => `<tr>${v.slice(0, 4).map(f => `<td><span class="say">${esc(f)}</span></td>`).join('')}<td>${esc(v[4])}</td></tr>`).join('')}
       </table></div></details>
-    <div class="row"><a class="btn primary" href="#build">🧱 Skládání vět</a><a class="btn" href="#order">🔀 Slovosled</a><a class="btn" href="#verbs">🔁 Slovesné tvary</a><a class="btn" href="#def">🎯 Určitý tvar</a><a class="btn" href="#gender">🏷️ Člen</a></div>`;
+    <div class="row"><a class="btn primary" href="#gram">📐 Gramatická cvičení</a><a class="btn" href="#plural">🔢 Množné číslo</a><a class="btn" href="#build">🧱 Skládání vět</a><a class="btn" href="#order">🔀 Slovosled</a><a class="btn" href="#verbs">🔁 Slovesné tvary</a><a class="btn" href="#def">🎯 Určitý tvar</a><a class="btn" href="#gender">🏷️ Člen</a></div>`;
+}
+function grammarQuiz(g) {
+  const qs = shuffle(g.quiz.slice()).map(([q, ans, wrong, hint, explain]) => ({
+    prompt: `<div class="label">${esc(g.title)}</div><div class="q">${q.includes('___') ? gapHTML(q) : esc(q)}</div><div class="muted">${esc(hint)}</div>`,
+    fixed: true, options: shuffle([ans, ...wrong]), answer: ans, wrong: [], explain: esc(explain),
+    sayAfter: q.includes('___') && !/[→=]/.test(q) ? q.replace('___', ans).replace(/\s*\(.*?\)\s*$/, '') : null
+  }));
+  const k = GRAMMAR_GUIDE.indexOf(g), next = GRAMMAR_GUIDE[k + 1];
+  mcGame({ title: 'Kvíz: ' + g.title, questions: qs, again: `#grammar/${g.id}/quiz`, xpPer: 10, backTo: [`#grammar/${g.id}`, 'Zpět ke kapitole'],
+    onEnd: (s, t) => { const p = Math.round(s / t * 100); S.gram[g.id] = Math.max(S.gram[g.id] || 0, p); save(); checkAch(); },
+    extra: (s, t) => `<p><a class="btn" href="#grammar/${g.id}">📖 Zpět ke kapitole</a>${next && s / t >= .8 ? ` <a class="btn aur" href="#grammar/${next.id}">Další kapitola: ${esc(next.title)} →</a>` : ''}</p>` });
 }
 
 /* ---------- Výslovnost ---------- */

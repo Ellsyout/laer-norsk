@@ -10,12 +10,12 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 - **Kontrolní test** na konci každého týdne plánu
 - **Výslovnost** s ukázkami (å, ø, æ, kj, skj…)
 - **Hovorová norština**: zkratky, slang, citoslovce a tabulka nářečí
-- **Gramatika** ve 20 lekcích + tabulka nepravidelných sloves
+- **Průvodce gramatikou**: 32 kapitol od A1 po B2 (množné číslo po skupinách, slovosled, časy, trpný rod, nepřímá řeč, částice jo/da/vel/nok…), každá s tabulkami, příklady k poslechu, častými chybami a vlastním kvízem + tabulka nepravidelných sloves
 - **17 cvičení**: množné číslo, slovesné tvary, určitý tvar, kartičky s chytrým opakováním, kvíz, psaní, diktát, poslech, spojovačka na čas, skládání vět, doplň větu, slovosled, člen en/ei/et, spisovně × hovorově, Bleskovka, Pravda, nebo lež? a šibenice Kozel a troll
 - **Trénink na míru**: sešit chyb, vlastní a oblíbená slovíčka, čísla, ceny, hodiny a data, rozlišování podobných zvuků (lys × lus)
 - **Rozhovory na výběr**: 5 situací (kavárna, soused, obchod, lékař, nádraží), kde odpovídáš ty a rozhovor se větví
 - **Poslech bez rukou** do sluchátek, **překlad celých vět**, **gramatická cvičení** (předložky, přídavná jména, zájmena) a **závěrečné testy A1, A2, B1 a B2** podle stavby oficiální zkoušky Norskprøven (čtení, poslech, gramatika, psaní, ústní část)
-- XP, úrovně, série dní, denní cíl, 40 odznaků a přehled posledních 7 dní
+- XP, úrovně, série dní, denní cíl, 42 odznaků a přehled posledních 7 dní
 - **Přihlášení e-mailem** (Firebase): postup se zálohuje a je stejný v počítači i v mobilu
 - Kultura: koselig, dugnad, hytte, 17. mai…
 
