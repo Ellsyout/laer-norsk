@@ -1319,6 +1319,7 @@ function renderSlang() {
     </table><small>Na západě a severu začínají otázky na <b>k-</b> (ka, kem, kor) místo <b>hv-</b>. Podle toho hned poznáš, odkud kdo je!</small></div>`;
 }
 
+const GOALS = [[20, 'pohodově'], [30, 'běžně'], [50, 'poctivě'], [100, 'intenzivně'], [150, 'naplno'], [200, 'maraton'], [300, 'šampionka'], [500, 'nezastavitelná']];
 /* ---------- Gramatika (průvodce po kapitolách) ---------- */
 const GRAM_LV = [['A1', 'Úplné základy'], ['A2', 'Základy'], ['B1', 'Mírně pokročilí'], ['B2', 'Pokročilí']];
 const gramDone = () => GRAMMAR_GUIDE.filter(g => (S.gram[g.id] || 0) >= 80).length;
@@ -2088,7 +2089,8 @@ function renderProfile() {
       <div class="card"><h3>📊 Jak umíš slovíčka</h3>
         <div class="boxes">${boxes.map((n, b) => `<div><i style="height:${n / mx * 80}%"></i>${n}<br>${labels[b]}</div>`).join('')}</div></div>
       <div class="card"><h3>⚙️ Nastavení</h3>
-        <p><label>Denní cíl: <select id="goal">${[20, 30, 50, 100].map(g => `<option ${S.goal === g ? 'selected' : ''} value="${g}">${g} XP</option>`).join('')}</select></label></p>
+        <p><label>Denní cíl: <select id="goal">${GOALS.concat(GOALS.some(([g]) => g === S.goal) ? [] : [[S.goal, 'vlastní']]).map(([g, n]) => `<option ${S.goal === g ? 'selected' : ''} value="${g}">${g} XP · ${n}</option>`).join('')}<option value="custom">Vlastní…</option></select></label>
+          <br><small class="muted">📈 Za posledních 7 dní máš průměrně ${Math.round(sumDays(0, 7) / 7)} XP denně.</small></p>
         <p><label>Hlas: <select id="voice">${NO_VOICES.length ? NO_VOICES.map(v => `<option ${S.voice === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join('') : '<option>— žádný norský hlas —</option>'}</select></label>
         <button class="btn small" data-say="Hei! Jeg heter Trolli, og jeg snakker norsk.">▶️ Test</button></p>
         <p class="muted" id="vinfo" style="font-size:.85em;margin-top:-4px">${voiceInfo()}</p>
@@ -2110,7 +2112,11 @@ function renderProfile() {
     <h3 class="section-title">Odznaky (${S.ach.length} / ${ACH.length})</h3>
     <div class="grid">${ACH.map(a => `<div class="card ach ${S.ach.includes(a.id) ? 'got' : ''}"><div class="emoji">${a.icon}</div><b>${a.name}</b><br><small>${a.desc}</small></div>`).join('')}</div>`;
   renderAccount();
-  $('#goal').onchange = e => { S.goal = +e.target.value; save(); };
+  $('#goal').onchange = e => {
+    let v = e.target.value;
+    if (v === 'custom') { v = parseInt(prompt('Kolik XP denně chceš získat?', S.goal), 10); if (!(v >= 10 && v <= 5000)) { e.target.value = S.goal; return; } }
+    S.goal = +v; save(); renderProfile();
+  };
   $('#voice').onchange = e => { S.voice = e.target.value; save(); };
   $('#rate').oninput = e => { S.rate = +e.target.value; $('#rv').textContent = S.rate; save(); };
   $('#auto').onchange = e => { S.autoSpeak = e.target.checked; save(); };
