@@ -612,7 +612,7 @@ function renderFlash(topic) {
 
 /* ---------- Obecná hra s výběrem z možností ---------- */
 function mcGame({ title, questions, again, xpPer = 10, onEnd, extra, backTo }) {
-  let i = 0, score = 0, xp = 0, combo = 0;
+  let i = 0, score = 0, xp = 0, combo = 0, readyAt = 0;
   app.innerHTML = `<div class="game">${backTo ? back(...backTo) : back()}
     <div class="game-top"><div class="progress"><div class="bar"><i id="pb"></i></div><small id="cnt"></small></div><div class="combo" id="combo"></div></div>
     <div class="card prompt" id="prompt"></div>
@@ -631,23 +631,27 @@ function mcGame({ title, questions, again, xpPer = 10, onEnd, extra, backTo }) {
     const opts = q.fixed ? q.options : shuffle([q.answer, ...q.wrong]);
     $('#opts').innerHTML = opts.map((o, k) => `<button class="opt" data-o="${esc(o)}">${k + 1}. ${esc(o)}</button>`).join('');
     $$('.opt').forEach(b => b.onclick = e => pick(b, e));
+    if (document.activeElement) document.activeElement.blur();
+    readyAt = Date.now() + 450; /* ochrana proti dvojitému ťuknutí: nechtěný klik na další otázku */
     if (q.onShow) q.onShow();
   }
   function pick(b, e) {
+    if (Date.now() < readyAt || b.disabled) return;
     const q = questions[i]; const ok = b.dataset.o === q.answer || (q.alsoOk || []).includes(b.dataset.o);
     $$('.opt').forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
+    b.classList.add('picked'); if (ok) b.classList.add('correct');
     const explain = q.explain ? `<br><small>${q.explain}</small>` : '';
     if (ok) {
       combo++; score++; const g = xpPer + (combo >= 3 ? 5 : 0); xp += g; addXP(g, e);
       $('#fb').className = 'feedback ok'; $('#fb').innerHTML = ['Riktig! ✅', 'Flott! 🌟', 'Supert! 🎉', 'Bra! 👍'][Math.random() * 4 | 0] + explain;
     } else {
       combo = 0; b.classList.add('wrong');
-      $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Správně je: <b>${esc(q.answer)}</b>` + explain;
+      $('#fb').className = 'feedback bad'; $('#fb').innerHTML = `Tvoje odpověď <b>${esc(b.dataset.o)}</b> není správně. Správně je: <b>${esc(q.answer)}</b>` + explain;
     }
     $('#combo').textContent = combo >= 2 ? `🔥 x${combo}` : '';
     if (q.wordId) markWord(q.wordId, ok);
     if (q.sayAfter && S.autoSpeak) speak(q.sayAfter);
-    i++; later(show, ok ? 1000 : 2000);
+    i++; later(show, ok ? 1000 : 2800);
   }
   keyHandler = e => { const btn = $$('.opt')[+e.key - 1]; if (btn && !btn.disabled) btn.click(); };
   show();
@@ -880,12 +884,13 @@ function renderBlitz() {
     $('#prompt').innerHTML = `<div class="q">${esc(w.no)}</div>`;
     const opts = shuffle([w.cz, ...distractors(w, 'cz')]);
     $('#opts').innerHTML = opts.map((o, k) => `<button class="opt" data-o="${esc(o)}">${k + 1}. ${esc(o)}</button>`).join('');
+    const shownAt = Date.now();
     $$('.opt').forEach(b => b.onclick = () => {
-      if (!running) return;
+      if (!running || b.disabled || Date.now() - shownAt < 200) return;
       $$('.opt').forEach(x => x.disabled = true);
       if (b.dataset.o === w.cz) {
         score++; combo++; xp += combo >= 5 ? 4 : 2; markWord(w.id, true);
-        b.classList.add('correct');
+        b.classList.add('correct', 'picked');
       } else {
         combo = 0; b.classList.add('wrong'); markWord(w.id, false);
         const g = $('.game'); g.classList.remove('flash-red'); void g.offsetWidth; g.classList.add('flash-red');
@@ -1280,7 +1285,7 @@ function renderDialog(id) {
     $$('.opt', qb).forEach(b => b.onclick = e => {
       const ok = b.dataset.o === q[1];
       $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q[1]) x.classList.add('correct'); });
-      if (!ok) b.classList.add('wrong');
+      b.classList.add('picked'); if (!ok) b.classList.add('wrong');
       answered++; if (ok) { correct++; addXP(10, e); }
       if (answered === d.questions.length) {
         S.dialogs[d.id] = Math.max(S.dialogs[d.id] || 0, correct); save(); checkAch();
@@ -1416,7 +1421,7 @@ function bindQuestions(questions, finish) {
     $$('.opt', qb).forEach(b => b.onclick = e => {
       const ok = b.dataset.o === q[1];
       $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q[1]) x.classList.add('correct'); });
-      if (!ok) b.classList.add('wrong');
+      b.classList.add('picked'); if (!ok) b.classList.add('wrong');
       answered++; if (ok) { correct++; addXP(10, e); }
       if (answered === questions.length) finish(correct);
     });
@@ -2046,7 +2051,7 @@ function renderExam(lvArg, mode) {
       const q = qs[+qb.dataset.i], sel = $('.opt.sel', qb), ok = sel && (sel.dataset.o === q.answer || (q.alsoOk || []).includes(sel.dataset.o));
       res[q.sec][1]++; if (ok) res[q.sec][0]++;
       $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
-      if (sel) { sel.classList.remove('sel'); if (!ok) sel.classList.add('wrong'); }
+      if (sel) { sel.classList.remove('sel'); sel.classList.add('picked'); if (!ok) sel.classList.add('wrong'); }
       if (q.explain) $('.qexp', qb).innerHTML = `<small>💡 ${esc(q.explain)}</small>`;
     });
     $$('.transcript').forEach(t => { t.hidden = false; });

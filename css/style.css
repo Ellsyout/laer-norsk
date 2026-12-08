@@ -209,7 +209,7 @@ select option { background: var(--bg2); }
   padding: 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--card);
   font-size: 1.05rem; font-weight: 600; transition: .15s; text-align: center;
 }
-.opt:hover:not(:disabled) { border-color: var(--aur3); background: var(--card2); }
+@media (hover: hover) { .opt:hover:not(:disabled) { border-color: var(--aur3); background: var(--card2); } }
 .opt.correct { border-color: var(--green); background: rgba(49,211,154,.25); animation: pop .3s; }
 .opt.wrong { border-color: var(--red); background: rgba(224,35,63,.25); animation: shake .35s; }
 @keyframes pop { 50% { transform: scale(1.05); } }
@@ -465,3 +465,9 @@ details ul { padding-left: 20px; }
 .gram-card { position: relative; }
 .gram-st { margin-top: 6px; font-size: .85rem; color: var(--aur1); min-height: 1.1em; }
 .hint-line { display: block; margin-top: 8px; color: var(--muted, #9fb0c8); font-size: .82rem; }
+
+/* jasné označení: co jsem vybrala × co je správně */
+.opt.correct::before { content: "✓ "; color: var(--green); }
+.opt.wrong::after { content: "✗ tvoje odpověď"; display: block; font-size: .78rem; font-weight: 500; color: #ff9aa8; margin-top: 3px; }
+.opt.correct:not(.picked):disabled::after { content: "správná odpověď"; display: block; font-size: .78rem; font-weight: 500; color: var(--green); margin-top: 3px; }
+.opt:disabled { cursor: default; }
