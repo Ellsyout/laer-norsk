@@ -471,3 +471,5 @@ details ul { padding-left: 20px; }
 .opt.wrong::after { content: "✗ tvoje odpověď"; display: block; font-size: .78rem; font-weight: 500; color: #ff9aa8; margin-top: 3px; }
 .opt.correct:not(.picked):disabled::after { content: "správná odpověď"; display: block; font-size: .78rem; font-weight: 500; color: var(--green); margin-top: 3px; }
 .opt:disabled { cursor: default; }
+.opt.also { border-style: dashed; border-color: rgba(49,211,154,.6); }
+.opt.also::after { content: "taky správně"; display: block; font-size: .78rem; font-weight: 500; color: var(--green); margin-top: 3px; }

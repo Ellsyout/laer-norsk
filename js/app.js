@@ -638,7 +638,8 @@ function mcGame({ title, questions, again, xpPer = 10, onEnd, extra, backTo }) {
   function pick(b, e) {
     if (Date.now() < readyAt || b.disabled) return;
     const q = questions[i]; const ok = b.dataset.o === q.answer || (q.alsoOk || []).includes(b.dataset.o);
-    $$('.opt').forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
+    /* když vybere tvar, který je taky správně (např. „en“ u ženského rodu), zelená je jen její volba, hlavní tvar dostane „taky správně“ */
+    $$('.opt').forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add(ok && x !== b ? 'also' : 'correct'); });
     b.classList.add('picked'); if (ok) b.classList.add('correct');
     const explain = q.explain ? `<br><small>${q.explain}</small>` : '';
     if (ok) {
@@ -2050,8 +2051,8 @@ function renderExam(lvArg, mode) {
     $$('.qblock').forEach(qb => {
       const q = qs[+qb.dataset.i], sel = $('.opt.sel', qb), ok = sel && (sel.dataset.o === q.answer || (q.alsoOk || []).includes(sel.dataset.o));
       res[q.sec][1]++; if (ok) res[q.sec][0]++;
-      $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add('correct'); });
-      if (sel) { sel.classList.remove('sel'); sel.classList.add('picked'); if (!ok) sel.classList.add('wrong'); }
+      $$('.opt', qb).forEach(x => { x.disabled = true; if (x.dataset.o === q.answer) x.classList.add(ok && x !== sel ? 'also' : 'correct'); });
+      if (sel) { sel.classList.remove('sel'); sel.classList.add('picked'); sel.classList.add(ok ? 'correct' : 'wrong'); }
       if (q.explain) $('.qexp', qb).innerHTML = `<small>💡 ${esc(q.explain)}</small>`;
     });
     $$('.transcript').forEach(t => { t.hidden = false; });
