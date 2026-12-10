@@ -112,7 +112,11 @@ const LEVELS = [[0, 'Turist', '🧳', 'turistka'], [100, 'Backpacker', '🎒', '
   [7500, 'Fjellgeit', '🐐', 'horská koza – vyleze všude'], [10000, 'Polfarer', '🧭', 'polárnice'], [13000, 'Fyrvokter', '🗼', 'strážkyně majáku'], [16500, 'Skald', '📜', 'skaldka – vikingská pěvkyně'],
   [20000, 'Fossegrim', '🎻', 'houslista z vodopádu'], [25000, 'Valkyrje', '🛡️', 'valkýra'], [31000, 'Jotne', '🏔️', 'obryně z hor'], [38000, 'Midnattssol', '☀️', 'půlnoční slunce'],
   [46000, 'Isbjørn', '🐻‍❄️', 'lední medvědice'], [55000, 'Norne', '🧵', 'sudička, která přede osud'], [65000, 'Draumkvedet', '🌙', 'snová píseň'], [77000, 'Yggdrasil', '🌳', 'strom světa'],
-  [90000, 'Allvitende', '🔮', 'vševědoucí'], [105000, 'Norsk legende', '🌟', 'norská legenda'], [125000, 'Udødelig', '♾️', 'nesmrtelná']];
+  [90000, 'Allvitende', '🔮', 'vševědoucí'], [105000, 'Norsk legende', '🌟', 'norská legenda'], [125000, 'Udødelig', '♾️', 'nesmrtelná'],
+  [150000, 'Kraken', '🐙', 'mořská obluda ze severních vod'], [180000, 'Fenrisulv', '🐺', 'obří vlk Fenrir'], [215000, 'Sleipner', '🐎', 'Ódinův osminohý kůň'],
+  [255000, 'Huginn og Muninn', '🐦‍⬛', 'Ódinovi havrani Myšlenka a Paměť'], [300000, 'Mjølner', '🔨', 'Thórovo kladivo'], [350000, 'Bifrost', '🌈', 'duhový most bohů'],
+  [410000, 'Valhall', '🏰', 'síň hrdinů'], [475000, 'Ragnarok', '🔥', 'soumrak bohů'], [550000, 'Nordstjerna', '⭐', 'Polárka'],
+  [650000, 'Evig nordlys', '🌠', 'věčná polární záře'], [800000, 'Norrøn gudinne', '⚡', 'severská bohyně'], [1000000, 'Millionær i ord', '💰', 'milionářka slov']];
 function levelInfo(xp) {
   let i = 0; while (i < LEVELS.length - 1 && xp >= LEVELS[i + 1][0]) i++;
   const c = LEVELS[i], n = LEVELS[i + 1];
@@ -124,63 +128,126 @@ function levelLadder() {
     <span class="ri">${icon}</span><div><b>${name}</b><small>${cz}</small></div><span class="rx">${i <= L.i ? '✓' : xp.toLocaleString('cs') + ' XP'}</span></div>`).join('')}</div>`;
 }
 
+const ACH_CATS = [
+  ['📖 Slovíčka', /^(w\d|wall|wmaster|mine|fixed)/], ['🔥 Vytrvalost', /^(s\d|days|day\d|goal|week)/], ['💎 XP', /^(first|x\d)/],
+  ['🗓️ Plán a lekce', /^(test|plan|pw|topic)/], ['🎓 Zkoušky a gramatika', /^(exam|gram)/], ['🎭 Čtení, dialogy a psaní', /^(read|legends|dialog|role|transl|builder)/],
+  ['🎮 Hry a výzvy', /./]];
 const ACH = [
   { id: 'first', icon: '🌱', name: 'První krok', desc: 'Získej první XP', test: () => S.xp > 0 },
+  { id: 'w25', icon: '🌿', name: '25 slovíček', desc: 'Uč se 25 slov', test: () => known() >= 25 },
   { id: 'w10', icon: '📗', name: '10 slovíček', desc: 'Uč se 10 slov', test: () => known() >= 10 },
   { id: 'w50', icon: '📘', name: '50 slovíček', desc: 'Uč se 50 slov', test: () => known() >= 50 },
+  { id: 'w100', icon: '📒', name: 'Stovka slov', desc: 'Uč se 100 slov', test: () => known() >= 100 },
   { id: 'w150', icon: '📚', name: '150 slovíček', desc: 'Uč se 150 slov', test: () => known() >= 150 },
   { id: 'w300', icon: '🎓', name: 'Slovník v hlavě', desc: 'Uč se 300 slov', test: () => known() >= 300 },
+  { id: 'w450', icon: '📓', name: '450 slovíček', desc: 'Uč se 450 slov', test: () => known() >= 450 },
   { id: 'w600', icon: '📖', name: '600 slovíček', desc: 'Uč se 600 slov', test: () => known() >= 600 },
   { id: 'w1000', icon: '🗂️', name: 'Tisícovka', desc: 'Uč se 1000 slov', test: () => known() >= 1000 },
+  { id: 'w1500', icon: '🧳', name: '1500 slovíček', desc: 'Uč se 1500 slov', test: () => known() >= 1500 },
   { id: 'w2000', icon: '🏛️', name: 'Chodící slovník', desc: 'Uč se 2000 slov', test: () => known() >= 2000 },
+  { id: 'w2500', icon: '🗻', name: '2500 slovíček', desc: 'Uč se 2500 slov', test: () => known() >= 2500 },
   { id: 'w3000', icon: '🌌', name: 'Celý vesmír slov', desc: 'Uč se 3000 slov', test: () => known() >= 3000 },
+  { id: 'wall', icon: '🌍', name: 'Všechna slovíčka', desc: 'Uč se všechna slovíčka v aplikaci', test: () => known() >= ALL.length },
+  { id: 'wmaster500', icon: '🏅', name: 'Mistrovská pětistovka', desc: '500 slov v nejvyšší přihrádce', test: () => known(5) >= 500 },
+  { id: 'wmaster1500', icon: '🏆', name: 'Paměť jako slon', desc: '1500 slov v nejvyšší přihrádce', test: () => known(5) >= 1500 },
   { id: 's3', icon: '🔥', name: 'Rozjetá', desc: '3 dny v řadě', test: () => currentStreak() >= 3 },
   { id: 's7', icon: '🌟', name: 'Týden v kuse', desc: '7 dní v řadě', test: () => currentStreak() >= 7 },
+  { id: 's14', icon: '🌙', name: 'Dva týdny', desc: '14 dní v řadě', test: () => currentStreak() >= 14 },
+  { id: 's21', icon: '🧠', name: 'Nový zvyk', desc: '21 dní v řadě', test: () => currentStreak() >= 21 },
   { id: 's30', icon: '🏆', name: 'Měsíc norštiny', desc: '30 dní v řadě', test: () => currentStreak() >= 30 },
+  { id: 's45', icon: '🌄', name: 'Šest týdnů', desc: '45 dní v řadě', test: () => currentStreak() >= 45 },
   { id: 's60', icon: '🌋', name: 'Nezastavitelná', desc: '60 dní v řadě', test: () => currentStreak() >= 60 },
   { id: 's100', icon: '💯', name: 'Stovka', desc: '100 dní v řadě', test: () => currentStreak() >= 100 },
+  { id: 's200', icon: '🚀', name: 'Dvě stovky', desc: '200 dní v řadě', test: () => currentStreak() >= 200 },
   { id: 's365', icon: '🎆', name: 'Celý rok', desc: '365 dní v řadě', test: () => currentStreak() >= 365 },
+  { id: 's500', icon: '🌠', name: 'Pět set dní', desc: '500 dní v řadě', test: () => currentStreak() >= 500 },
+  { id: 'days50', icon: '📆', name: 'Padesátka', desc: 'Uč se celkem 50 dní', test: () => Object.keys(S.history).length >= 50 },
+  { id: 'days100', icon: '🗓️', name: 'Sto dní s norštinou', desc: 'Uč se celkem 100 dní', test: () => Object.keys(S.history).length >= 100 },
+  { id: 'days200', icon: '📅', name: 'Věrná norštině', desc: 'Uč se celkem 200 dní', test: () => Object.keys(S.history).length >= 200 },
+  { id: 'days365', icon: '🎂', name: 'Rok s norštinou', desc: 'Uč se celkem 365 dní', test: () => Object.keys(S.history).length >= 365 },
+  { id: 'day200', icon: '☕', name: 'Pilný den', desc: '200 XP za jeden den', test: () => Math.max(0, ...Object.values(S.history)) >= 200 },
+  { id: 'day500', icon: '🌋', name: 'Maratonský den', desc: '500 XP za jeden den', test: () => Math.max(0, ...Object.values(S.history)) >= 500 },
+  { id: 'day1000', icon: '☄️', name: 'Šílený den', desc: '1000 XP za jeden den', test: () => Math.max(0, ...Object.values(S.history)) >= 1000 },
   { id: 'x500', icon: '💎', name: '500 XP', desc: 'Nasbírej 500 XP', test: () => S.xp >= 500 },
+  { id: 'x1000', icon: '💠', name: 'Tisícovka XP', desc: 'Nasbírej 1000 XP', test: () => S.xp >= 1000 },
   { id: 'x2000', icon: '⚔️', name: 'Viking', desc: 'Nasbírej 2000 XP', test: () => S.xp >= 2000 },
   { id: 'x5000', icon: '👑', name: 'Ekte nordmann', desc: 'Nasbírej 5000 XP', test: () => S.xp >= 5000 },
   { id: 'x10k', icon: '🧭', name: 'Polárnice', desc: 'Nasbírej 10 000 XP', test: () => S.xp >= 10000 },
+  { id: 'x15k', icon: '📜', name: 'Skaldka', desc: 'Nasbírej 15 000 XP', test: () => S.xp >= 15000 },
   { id: 'x25k', icon: '🛡️', name: 'Valkýra', desc: 'Nasbírej 25 000 XP', test: () => S.xp >= 25000 },
   { id: 'x50k', icon: '🧵', name: 'Sudička', desc: 'Nasbírej 50 000 XP', test: () => S.xp >= 50000 },
+  { id: 'x75k', icon: '🌳', name: 'Yggdrasil', desc: 'Nasbírej 75 000 XP', test: () => S.xp >= 75000 },
   { id: 'x100k', icon: '🌟', name: 'Legenda', desc: 'Nasbírej 100 000 XP', test: () => S.xp >= 100000 },
+  { id: 'x150k', icon: '🐙', name: 'Kraken', desc: 'Nasbírej 150 000 XP', test: () => S.xp >= 150000 },
+  { id: 'x300k', icon: '🔨', name: 'Mjølner', desc: 'Nasbírej 300 000 XP', test: () => S.xp >= 300000 },
+  { id: 'x500k', icon: '⭐', name: 'Polárka', desc: 'Nasbírej 500 000 XP', test: () => S.xp >= 500000 },
+  { id: 'x1m', icon: '💰', name: 'Milionářka', desc: 'Nasbírej 1 000 000 XP', test: () => S.xp >= 1000000 },
   { id: 'perfect', icon: '🎯', name: 'Bez chyby', desc: 'Kvíz 10/10', test: () => S.flags.perfect },
   { id: 'speed', icon: '⚡', name: 'Bleskurychlá', desc: 'Spojovačka pod 25 s', test: () => S.best.match && S.best.match < 25 },
+  { id: 'speed18', icon: '🏎️', name: 'Raketa', desc: 'Spojovačka pod 18 s', test: () => S.best.match && S.best.match < 18 },
   { id: 'blitz', icon: '🌩️', name: 'Bouřka', desc: 'Bleskovka: 15+ bodů', test: () => S.best.blitz >= 15 },
+  { id: 'blitz25', icon: '⛈️', name: 'Hromovládkyně', desc: 'Bleskovka: 25+ bodů', test: () => S.best.blitz >= 25 },
   { id: 'builder', icon: '🧱', name: 'Stavitelka vět', desc: 'Slož 10 vět', test: () => (S.flags.sentences || 0) >= 10 },
+  { id: 'builder50', icon: '🏗️', name: 'Architektka vět', desc: 'Slož 50 vět', test: () => (S.flags.sentences || 0) >= 50 },
+  { id: 'builder200', icon: '🏙️', name: 'Stavitelka měst', desc: 'Slož 200 vět', test: () => (S.flags.sentences || 0) >= 200 },
   { id: 'slang', icon: '😎', name: 'Mluvíš jako Nor', desc: 'Otevři Hovorovou norštinu', test: () => S.flags.slang },
   { id: 'culture', icon: '🏔️', name: 'Kulturní typ', desc: 'Navštiv Kulturu', test: () => S.flags.culture },
   { id: 'listen', icon: '👂', name: 'Dobré ucho', desc: 'Poslech 8/8', test: () => S.flags.listenPerfect },
   { id: 'goat', icon: '🐐', name: 'Ochránkyně kozlů', desc: 'Zachraň 5 kozlů před trollem', test: () => (S.flags.goats || 0) >= 5 },
+  { id: 'goat20', icon: '🐐', name: 'Pastýřka', desc: 'Zachraň 20 kozlů před trollem', test: () => (S.flags.goats || 0) >= 20 },
   { id: 'test1', icon: '📝', name: 'První zkouška', desc: 'Splň test prvního týdne', test: () => Object.values(S.tests).some(v => v >= 80) },
+  { id: 'pw4', icon: '🪜', name: 'Měsíc plánu', desc: 'Splň testy 4 týdnů', test: () => Object.values(S.tests).filter(v => v >= 80).length >= 4 },
+  { id: 'pw8', icon: '🧗', name: 'Dva měsíce plánu', desc: 'Splň testy 8 týdnů', test: () => Object.values(S.tests).filter(v => v >= 80).length >= 8 },
   { id: 'testAll', icon: '🎓', name: 'Připravená na Norsko', desc: 'Splň testy týdnů 1–12', test: () => PLAN.slice(0, 12).every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'pw18', icon: '⛰️', name: 'V polovině A2', desc: 'Splň testy 18 týdnů', test: () => Object.values(S.tests).filter(v => v >= 80).length >= 18 },
   { id: 'planA2', icon: '🧭', name: 'Úroveň A2', desc: 'Splň testy týdnů 1–24', test: () => PLAN.slice(0, 24).every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'pw30', icon: '🏕️', name: 'V polovině B1', desc: 'Splň testy 30 týdnů', test: () => Object.values(S.tests).filter(v => v >= 80).length >= 30 },
   { id: 'planB1', icon: '🗺️', name: 'Úroveň B1', desc: 'Splň testy týdnů 1–36', test: () => PLAN.slice(0, 36).every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'pw42', icon: '🗻', name: 'V polovině B2', desc: 'Splň testy 42 týdnů', test: () => Object.values(S.tests).filter(v => v >= 80).length >= 42 },
+  { id: 'test100', icon: '💯', name: 'Na sto procent', desc: 'Test týdne na 100 %', test: () => Object.values(S.tests).some(v => v >= 100) },
   { id: 'planAll', icon: '🏔️', name: 'Celý plán zdolán', desc: 'Splň testy všech týdnů plánu', test: () => PLAN.every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'topic10', icon: '📗', name: '10 lekcí', desc: '10 lekcí zvládnutých aspoň na 80 %', test: () => TOPICS.filter(t => topicProgress(t) >= 80).length >= 10 },
+  { id: 'topic25', icon: '📘', name: '25 lekcí', desc: '25 lekcí zvládnutých aspoň na 80 %', test: () => TOPICS.filter(t => topicProgress(t) >= 80).length >= 25 },
+  { id: 'topic50', icon: '📙', name: '50 lekcí', desc: '50 lekcí zvládnutých aspoň na 80 %', test: () => TOPICS.filter(t => topicProgress(t) >= 80).length >= 50 },
+  { id: 'topic100', icon: '📕', name: '100 lekcí', desc: '100 lekcí zvládnutých aspoň na 80 %', test: () => TOPICS.filter(t => topicProgress(t) >= 80).length >= 100 },
+  { id: 'topicAll', icon: '🏛️', name: 'Všechny lekce', desc: 'Všechny lekce zvládnuté aspoň na 80 %', test: () => TOPICS.every(t => topicProgress(t) >= 80) },
   { id: 'dialog5', icon: '🎭', name: 'Konverzační typ', desc: 'Dokonči 5 dialogů', test: () => Object.keys(S.dialogs).length >= 5 },
+  { id: 'dialog12', icon: '🎬', name: 'Herečka', desc: 'Dokonči 12 dialogů', test: () => Object.keys(S.dialogs).length >= 12 },
+  { id: 'dialogAll', icon: '🎭', name: 'Celé divadlo', desc: 'Dokonči všechny dialogy', test: () => DIALOGS.every(d => S.dialogs[d.id] != null) },
   { id: 'tf', icon: '⚖️', name: 'Detektor lží', desc: 'Pravda, nebo lež: 20+ bodů', test: () => (S.best.tf || 0) >= 20 },
+  { id: 'tf35', icon: '🕵️', name: 'Detektivka', desc: 'Pravda, nebo lež: 35+ bodů', test: () => (S.best.tf || 0) >= 35 },
   { id: 'read1', icon: '📖', name: 'Čtenářka', desc: 'Přečti první text', test: () => Object.keys(S.reads).length >= 1 },
   { id: 'read6', icon: '📚', name: 'Knihomolka', desc: 'Přečti 6 textů', test: () => Object.keys(S.reads).length >= 6 },
+  { id: 'read12', icon: '📰', name: 'Čtenářka novin', desc: 'Přečti 12 textů', test: () => Object.keys(S.reads).length >= 12 },
+  { id: 'readAll', icon: '🏛️', name: 'Celá knihovna', desc: 'Přečti všechny texty', test: () => TEXTS.every(t => S.reads[t.id] != null) },
   { id: 'legends', icon: '🧌', name: 'Znalkyně pověstí', desc: 'Přečti všechny pověsti', test: () => TEXTS.filter(t => t.kind === 'legend').every(t => S.reads[t.id] != null) },
   { id: 'mine5', icon: '⭐', name: 'Vlastní slovník', desc: 'Přidej 5 vlastních slovíček', test: () => S.custom.length >= 5 },
+  { id: 'mine25', icon: '🌟', name: 'Sběratelka slov', desc: 'Přidej 25 vlastních slovíček', test: () => S.custom.length >= 25 },
   { id: 'fixed10', icon: '🩹', name: 'Poučená z chyb', desc: 'Oprav 10 slov ze sešitu chyb', test: () => Object.values(S.words).filter(w => w.bad > 0 && w.box >= 3).length >= 10 },
+  { id: 'fixed50', icon: '🩺', name: 'Chyby? Jaké chyby?', desc: 'Oprav 50 slov ze sešitu chyb', test: () => Object.values(S.words).filter(w => w.bad > 0 && w.box >= 3).length >= 50 },
   { id: 'num', icon: '🔢', name: 'Počtářka', desc: 'Čísla a čas bez chyby', test: () => S.flags.numPerfect },
   { id: 'ear', icon: '🎧', name: 'Hudební sluch', desc: 'Těžké zvuky bez chyby', test: () => S.flags.soundPerfect },
   { id: 'week300', icon: '📈', name: 'Silný týden', desc: '300 XP za 7 dní', test: () => sumDays(0, 7) >= 300 },
+  { id: 'week1000', icon: '📊', name: 'Výkonný týden', desc: '1000 XP za 7 dní', test: () => sumDays(0, 7) >= 1000 },
+  { id: 'week2500', icon: '🚀', name: 'Raketový týden', desc: '2500 XP za 7 dní', test: () => sumDays(0, 7) >= 2500 },
   { id: 'goal7', icon: '🗓️', name: 'Splněný týden', desc: 'Denní cíl 7 dní po sobě', test: () => [0, 1, 2, 3, 4, 5, 6].every(i => (S.history[daysAgo(i)] || 0) >= S.goal) },
+  { id: 'goal30', icon: '🎯', name: 'Splněný měsíc', desc: 'Denní cíl 30 dní po sobě', test: () => Array.from({ length: 30 }, (_, i) => i).every(i => (S.history[daysAgo(i)] || 0) >= S.goal) },
   { id: 'role3', icon: '💬', name: 'Upovídaná', desc: 'Dokonči 3 rozhovory', test: () => Object.keys(S.roles).length >= 3 },
+  { id: 'roleAll', icon: '🗣️', name: 'Mluví za ni celé Norsko', desc: 'Dokonči všechny rozhovory', test: () => ROLEPLAYS.every(r => S.roles[r.id] != null) },
   { id: 'transl20', icon: '✍️', name: 'Překladatelka', desc: 'Přelož správně 20 vět', test: () => (S.flags.transl || 0) >= 20 },
+  { id: 'transl100', icon: '🖋️', name: 'Tlumočnice', desc: 'Přelož správně 100 vět', test: () => (S.flags.transl || 0) >= 100 },
   { id: 'gram', icon: '📐', name: 'Gramatička', desc: 'Gramatické cvičení 10/10', test: () => S.flags.gramPerfect },
   { id: 'hf100', icon: '🎧', name: 'Ucho na cestách', desc: 'Poslech bez rukou: 100 slov', test: () => (S.flags.hf || 0) >= 100 },
+  { id: 'hf500', icon: '🚶‍♀️', name: 'Poslouchám všude', desc: 'Poslech bez rukou: 500 slov', test: () => (S.flags.hf || 0) >= 500 },
   { id: 'exam', icon: '📝', name: 'Zkouška nanečisto', desc: 'Zkouška A2 na 60 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A2' && x.p >= 60) },
   { id: 'exam80', icon: '🏅', name: 'Připravená na A2', desc: 'Zkouška A2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A2' && x.p >= 80) },
   { id: 'examA1', icon: '🌱', name: 'Úroveň A1', desc: 'Závěrečný test A1 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'A1' && x.p >= 80) },
   { id: 'examB1', icon: '🥈', name: 'Úroveň B1', desc: 'Závěrečný test B1 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B1' && x.p >= 80) },
   { id: 'examB2', icon: '🥇', name: 'Úroveň B2', desc: 'Závěrečný test B2 na 80 % a víc', test: () => (S.exams || []).some(x => examLv(x) === 'B2' && x.p >= 80) },
+  { id: 'examAll', icon: '🏆', name: 'Všechny úrovně', desc: 'Závěrečné testy A1–B2 na 80 % a víc', test: () => ['A1', 'A2', 'B1', 'B2'].every(l => (S.exams || []).some(x => examLv(x) === l && x.p >= 80)) },
+  { id: 'exam95', icon: '💎', name: 'Téměř dokonalá', desc: 'Kterýkoli závěrečný test na 95 % a víc', test: () => (S.exams || []).some(x => x.p >= 95) },
   { id: 'gram10', icon: '🧠', name: 'Pochopená gramatika', desc: '10 kapitol gramatiky na 80 % a víc', test: () => gramDone() >= 10 },
+  { id: 'gramRead10', icon: '📑', name: 'Studentka gramatiky', desc: 'Otevři 10 kapitol gramatiky', test: () => Object.keys(S.gramRead || {}).length >= 10 },
   { id: 'gramAll', icon: '🎓', name: 'Profesorka gramatiky', desc: 'Všechny kapitoly gramatiky na 80 % a víc', test: () => gramDone() >= GRAMMAR_GUIDE.length }
 ];
 function checkAch() {
@@ -2185,7 +2252,14 @@ function renderProfile() {
       <li><b>Android:</b> Nastavení → Převod textu na řeč → Google → nainstalovat norštinu.</li>
       <li><b>iPhone / Mac:</b> Nastavení → Zpřístupnění → Předčítání → Hlasy → Norština.</li></ul></div>`}
     <h3 class="section-title">Odznaky (${S.ach.length} / ${ACH.length})</h3>
-    <div class="grid">${ACH.map(a => `<div class="card ach ${S.ach.includes(a.id) ? 'got' : ''}"><div class="emoji">${a.icon}</div><b>${a.name}</b><br><small>${a.desc}</small></div>`).join('')}</div>`;
+    <div class="bar" style="margin:-4px 0 14px"><i style="width:${S.ach.length / ACH.length * 100}%"></i></div>
+    ${(() => { const used = new Set(); return ACH_CATS.map(([title, re]) => {
+      const list = ACH.filter(x => !used.has(x.id) && re.test(x.id)); list.forEach(x => used.add(x.id));
+      if (!list.length) return '';
+      const got = list.filter(x => S.ach.includes(x.id)).length;
+      return `<h3 class="ach-cat">${title} <small class="muted">${got} / ${list.length}</small></h3>
+      <div class="grid">${list.map(a => `<div class="card ach ${S.ach.includes(a.id) ? 'got' : ''}"><div class="emoji">${a.icon}</div><b>${a.name}</b><br><small>${a.desc}</small></div>`).join('')}</div>`;
+    }).join(''); })()}`;
   renderAccount();
   $('#goal').onchange = e => {
     let v = e.target.value;

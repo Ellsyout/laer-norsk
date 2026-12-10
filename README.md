@@ -15,7 +15,7 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 - **Trénink na míru**: sešit chyb, vlastní a oblíbená slovíčka, čísla, ceny, hodiny a data, rozlišování podobných zvuků (lys × lus)
 - **Rozhovory na výběr**: 5 situací (kavárna, soused, obchod, lékař, nádraží), kde odpovídáš ty a rozhovor se větví
 - **Poslech bez rukou** do sluchátek, **překlad celých vět**, **gramatická cvičení** (předložky, přídavná jména, zájmena) a **závěrečné testy A1, A2, B1 a B2** podle stavby oficiální zkoušky Norskprøven (čtení, poslech, gramatika, psaní, ústní část)
-- XP, 24 úrovní, série dní, denní cíl, 57 odznaků a přehled posledních 7 dní
+- XP, 36 úrovní (až do milionu XP), série dní, denní cíl, 116 odznaků v 7 kategoriích a přehled posledních 7 dní
 - **Přihlášení e-mailem** (Firebase): postup se zálohuje a je stejný v počítači i v mobilu
 - Kultura: koselig, dugnad, hytte, 17. mai…
 

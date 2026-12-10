@@ -485,3 +485,6 @@ details ul { padding-left: 20px; }
 .rung.got { opacity: .85; }
 .rung.got .ri, .rung.cur .ri { filter: none; }
 .rung.cur { opacity: 1; border-color: var(--gold, #f5c84c); background: rgba(245,200,76,.08); }
+
+.ach-cat { margin: 18px 0 8px; font-size: 1.05rem; }
+.ach-cat small { font-weight: normal; margin-left: 6px; }
