@@ -1162,30 +1162,30 @@ const PLAN = [
   ['Ahoj, Norsko!', ['hilsen', 'tall', 'laere'], 'Začni stránkou <a href="#pron">Výslovnost</a>. Nauč se pozdravit, poděkovat a počítat do dvaceti.'],
   ['Já a moje rodina', ['pronomen', 'familie', 'verb'], 'Přečti si gramatiku 1 a 3: členy a slovesa. Zkus o sobě říct 3 věty.'],
   ['Jídlo a nákupy', ['mat', 'mat2', 'kafe'], 'Objednej si v duchu kafe: „Jeg tar en kaffe, takk.“'],
-  ['Doma', ['hjem', 'bolig', 'farger', 'ting'], 'Pojmenuj norsky 10 věcí, které vidíš kolem sebe.'],
+  ['Doma', ['hjem', 'bolig', 'farger', 'ting', 'bad'], 'Pojmenuj norsky 10 věcí, které vidíš kolem sebe.'],
   ['Čas a můj den', ['tid', 'klokka', 'maned', 'dagen'], 'Řekni norsky, kolik je hodin, kdykoli se podíváš na hodinky.'],
-  ['Spojky a otázky', ['smaord', 'sporsmal', 'prat'], 'Malá slova jsou lepidlo řeči. Teď už poskládáš celé věty – zkus <a href="#build">Skládání vět</a>.'],
-  ['Akce a popis', ['verb2', 'adj', 'adj2', 'folk'], 'Gramatika 4–5: slovosled V2 a zápor. Popiš norsky kamarádku.'],
-  ['Na cestě', ['reise', 'vei', 'land', 'byen', 'bil'], 'Představ se: odkud jsi, jaké jazyky mluvíš, kam jedeš.'],
-  ['Příroda a počasí', ['natur', 'natur2', 'vaer2', 'dyr', 'klaer'], 'Každé ráno řekni norsky, jaké je počasí. Norové o něm mluví pořád!'],
-  ['Práce a peníze', ['jobb', 'yrker', 'tall2', 'kontor', 'verb3'], 'Gramatika 6: minulý čas. Řekni, co jsi včera dělala.'],
-  ['Zdraví a telefon', ['kropp', 'helse', 'lege', 'teknologi', 'telefon'], 'Nacvič si telefonát: domluv si schůzku na zítra v pět.'],
-  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2', 'sosial'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky. Pak si zkus <a href="#zkouska/A2">závěrečný test A2</a>.'],
+  ['Spojky a otázky', ['smaord', 'sporsmal', 'prat', 'hoflighet'], 'Malá slova jsou lepidlo řeči. Teď už poskládáš celé věty – zkus <a href="#build">Skládání vět</a>.'],
+  ['Akce a popis', ['verb2', 'adj', 'adj2', 'folk', 'materialer'], 'Gramatika 4–5: slovosled V2 a zápor. Popiš norsky kamarádku.'],
+  ['Na cestě', ['reise', 'vei', 'land', 'byen', 'bil', 'trafikk', 'geografi'], 'Představ se: odkud jsi, jaké jazyky mluvíš, kam jedeš.'],
+  ['Příroda a počasí', ['natur', 'natur2', 'vaer2', 'dyr', 'klaer', 'dyr2'], 'Každé ráno řekni norsky, jaké je počasí. Norové o něm mluví pořád!'],
+  ['Práce a peníze', ['jobb', 'yrker', 'tall2', 'kontor', 'verb3', 'mengde'], 'Gramatika 6: minulý čas. Řekni, co jsi včera dělala.'],
+  ['Zdraví a telefon', ['kropp', 'helse', 'lege', 'teknologi', 'telefon', 'kropp2', 'nod'], 'Nacvič si telefonát: domluv si schůzku na zítra v pět.'],
+  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2', 'sosial', 'aret'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky. Pak si zkus <a href="#zkouska/A2">závěrečný test A2</a>.'],
   /* ---- A2+ ---- */
-  ['Všední den v Norsku', ['husarbeid', 'norskmat', 'kjop', 'skole'], 'Kapitoly gramatiky <a href="#grammar/modal">12. Způsobová slovesa</a> a <a href="#grammar/futur">13. Budoucí čas</a>. Popiš norsky, co musíš tento týden doma udělat.'],
-  ['Volný čas a výlety', ['sport', 'musikk', 'hytte', 'flyplass'], 'Kapitola <a href="#grammar/perfektum">14. Perfektum</a>: vyprávěj, kde jsi už byla a co jsi viděla („Jeg har vært…“). Přečti si pověst v <a href="#cteni">Čtení</a>.'],
+  ['Všední den v Norsku', ['husarbeid', 'norskmat', 'kjop', 'skole', 'verktoy', 'hage'], 'Kapitoly gramatiky <a href="#grammar/modal">12. Způsobová slovesa</a> a <a href="#grammar/futur">13. Budoucí čas</a>. Popiš norsky, co musíš tento týden doma udělat.'],
+  ['Volný čas a výlety', ['sport', 'musikk', 'hytte', 'flyplass', 'kjaerlighet', 'verb4', 'adj3'], 'Kapitola <a href="#grammar/perfektum">14. Perfektum</a>: vyprávěj, kde jsi už byla a co jsi viděla („Jeg har vært…“). Přečti si pověst v <a href="#cteni">Čtení</a>.'],
   /* ---- B1 ---- */
-  ['Práce a studium (B1)', ['b1_jobb', 'b1_jobbfraser', 'b1_utdanning'], 'Kapitola <a href="#grammar/som">23. Vztažné věty</a>. Napiš krátký motivační dopis a zahraj si dialog <a href="#dialog/intervju">Pracovní pohovor</a>.'],
-  ['Bydlení, úřady a peníze', ['b1_bolig', 'b1_samfunn', 'b1_okonomi'], 'Kapitola <a href="#grammar/passiv">24. Trpný rod</a> – uvidíš ho v každém inzerátu („Leies ut“). Přečti si text o chatě a dialog <a href="#dialog/visning">Prohlídka bytu</a>.'],
+  ['Práce a studium (B1)', ['b1_jobb', 'b1_jobbfraser', 'b1_utdanning', 'b1_brev'], 'Kapitola <a href="#grammar/som">23. Vztažné věty</a>. Napiš krátký motivační dopis a zahraj si dialog <a href="#dialog/intervju">Pracovní pohovor</a>.'],
+  ['Bydlení, úřady a peníze', ['b1_bolig', 'b1_samfunn', 'b1_okonomi', 'b1_handverk'], 'Kapitola <a href="#grammar/passiv">24. Trpný rod</a> – uvidíš ho v každém inzerátu („Leies ut“). Přečti si text o chatě a dialog <a href="#dialog/visning">Prohlídka bytu</a>.'],
   ['Zdraví, rodina a emoce', ['b1_helse', 'b1_familieliv', 'b1_psyke'], 'Kapitola <a href="#grammar/indirekte">25. Nepřímá řeč</a>: převyprávěj, co ti řekl lékař. Dialog <a href="#dialog/fastlegen">U praktické lékařky</a>.'],
   ['Lidé, příroda a cesty', ['b1_folk', 'b1_natur', 'b1_reise'], 'Kapitola <a href="#grammar/hypotetisk">26. Podmínky a „kdyby“</a>: co bys dělala, kdyby ti ujel poslední vlak?'],
   ['Slovesa a popis B1', ['b1_verb', 'b1_adj', 'b1_media'], 'Kapitoly <a href="#grammar/partikkelverb">27. Frázová slovesa</a> a <a href="#grammar/partisipp">29. Příčestí</a>. Přečti si jeden článek na NRK a vypiš si 10 nových slov do <a href="#moje">Mých slovíček</a>.'],
-  ['Diskutuj a řeš situace', ['b1_mening', 'b1_situasjon', 'b1_bind'], 'Kapitola <a href="#grammar/sverb">28. synes × tror × mener</a>. Na konci týdne zkus <a href="#zkouska/B1">závěrečný test B1</a>.'],
+  ['Diskutuj a řeš situace', ['b1_mening', 'b1_situasjon', 'b1_bind', 'b1_religion'], 'Kapitola <a href="#grammar/sverb">28. synes × tror × mener</a>. Na konci týdne zkus <a href="#zkouska/B1">závěrečný test B1</a>.'],
   /* ---- B2 ---- */
   ['Společnost a politika (B2)', ['b2_politikk', 'b2_jus', 'b2_arbeidsliv'], 'Kapitola <a href="#grammar/orddannelse">30. Tvoření slov</a> – rozlušti dlouhá slova jako „trepartssamarbeid“. Dialog <a href="#dialog/lonn">Vyjednávání o platu</a>.'],
-  ['Svět kolem nás', ['b2_miljo', 'b2_teknologi', 'b2_helse'], 'Přečti si pokročilé texty o ropném fondu a práci z domova. Napiš 150 slov: „Bør Norge slutte å lete etter olje?“'],
-  ['Kultura a abstraktní myšlení', ['b2_kultur', 'b2_abstrakt', 'b2_verb', 'b2_adj'], 'Text o Jantelovu v <a href="#cteni">Čtení</a> a dialog <a href="#dialog/middag">Debata u večeře</a>. Shrň norsky jeho hlavní myšlenku.'],
-  ['Mluvím jako rodilá mluvčí', ['b2_idiom', 'b2_argument', 'b2_samtale'], 'Kapitoly <a href="#grammar/smaord">31. Částice jo, da, vel, nok</a> a <a href="#grammar/stil">32. Styl</a>. Dialog <a href="#dialog/nabokonflikt">Spor se sousedem</a> a na závěr <a href="#zkouska/B2">závěrečný test B2</a>. 🎓']
+  ['Svět kolem nás', ['b2_miljo', 'b2_teknologi', 'b2_helse', 'b2_vitenskap'], 'Přečti si pokročilé texty o ropném fondu a práci z domova. Napiš 150 slov: „Bør Norge slutte å lete etter olje?“'],
+  ['Kultura a abstraktní myšlení', ['b2_kultur', 'b2_abstrakt', 'b2_verb', 'b2_adj', 'b2_historie'], 'Text o Jantelovu v <a href="#cteni">Čtení</a> a dialog <a href="#dialog/middag">Debata u večeře</a>. Shrň norsky jeho hlavní myšlenku.'],
+  ['Mluvím jako rodilá mluvčí', ['b2_idiom', 'b2_argument', 'b2_samtale', 'b2_uttrykk'], 'Kapitoly <a href="#grammar/smaord">31. Částice jo, da, vel, nok</a> a <a href="#grammar/stil">32. Styl</a>. Dialog <a href="#dialog/nabokonflikt">Spor se sousedem</a> a na závěr <a href="#zkouska/B2">závěrečný test B2</a>. 🎓']
 ];
 const PLAN_PHASES = [[0, 'A1–A2', 'Základy: od nuly k domluvě'], [12, 'A2+', 'Upevnění základů'], [14, 'B1', 'Mírně pokročilí'], [20, 'B2', 'Pokročilí']];
 const weekProgress = w => Math.round(w[1].reduce((s, id) => s + topicProgress(topicById[id]), 0) / w[1].length);
