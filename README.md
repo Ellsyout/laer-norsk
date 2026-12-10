@@ -3,7 +3,7 @@
 Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od začátku.
 
 ## Co v ní je
-- **72 lekcí, přes 1600 slovíček a frází** od úplných základů po **B1 a B2** (práce, úřady, bydlení, debata, idiomy) a **plán na 12 týdnů** k úrovni A2: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
+- **90 lekcí, skoro 2000 slovíček a frází** od úplných základů po **B1 a B2** (práce, úřady, bydlení, peníze, zdraví, právo, životní prostředí, idiomy) a **plán na 24 týdnů**: prvních 12 k úrovni A2, dalších 12 přes B1 až k B2: spisovná norština (bokmål), přibližná výslovnost psaná česky a **hovorový tvar**, jak Norové opravdu mluví
 - **18 dialogů** z běžného života od A1 po B2 (pohovor, prohlídka bytu, debata u večeře, vyjednávání o platu…) s poslechem a otázkami
 - **Čtení**: 7 norských pověstí (Tři kozlové Bruse, Askeladden, Huldra, Nøkken, Thor…) s ilustracemi a 6 textů ze života (inzerát, jídelní lístek, předpověď počasí…), 6 pokročilejších textů B1–B2 (komentář, debatní článek, reklamace, janteloven…), vše s překladem po větách a předčítáním
 - **Slovník** s vyhledáváním česky i norsky a **množné číslo** u podstatných jmen
@@ -15,7 +15,7 @@ Webová aplikace na učení norštiny pro Čechy, kteří začínají úplně od
 - **Trénink na míru**: sešit chyb, vlastní a oblíbená slovíčka, čísla, ceny, hodiny a data, rozlišování podobných zvuků (lys × lus)
 - **Rozhovory na výběr**: 5 situací (kavárna, soused, obchod, lékař, nádraží), kde odpovídáš ty a rozhovor se větví
 - **Poslech bez rukou** do sluchátek, **překlad celých vět**, **gramatická cvičení** (předložky, přídavná jména, zájmena) a **závěrečné testy A1, A2, B1 a B2** podle stavby oficiální zkoušky Norskprøven (čtení, poslech, gramatika, psaní, ústní část)
-- XP, úrovně, série dní, denní cíl, 42 odznaků a přehled posledních 7 dní
+- XP, úrovně, série dní, denní cíl, 44 odznaků a přehled posledních 7 dní
 - **Přihlášení e-mailem** (Firebase): postup se zálohuje a je stejný v počítači i v mobilu
 - Kultura: koselig, dugnad, hytte, 17. mai…
 

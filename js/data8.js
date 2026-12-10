@@ -118,7 +118,7 @@ TEXTS.push(
 /* ---------- Dialogy B1 a B2 ---------- */
 DIALOGS.push(
   {
-    id: 'intervju', icon: '💼', level: 'B1', title: 'Pracovní pohovor', no: 'Jobbintervju',
+    id: 'intervju', icon: '💼', level: 'B1', week: 15, title: 'Pracovní pohovor', no: 'Jobbintervju',
     setting: 'Anna má pohovor na místo zdravotní sestry v Bergenu.',
     lines: [
       ['Morten', 'Velkommen, Anna. Fint at du kunne komme. Kan du fortelle litt om deg selv?', 'Vítej, Anno. Jsem rád, že jsi mohla přijít. Můžeš nám říct něco o sobě?'],
@@ -143,7 +143,7 @@ DIALOGS.push(
     note: 'Norský pohovor bývá dost neformální: tyká se, o slabinách se mluví otevřeně a otázka „Har du noen spørsmål til oss?“ přijde vždycky. Měj nějakou připravenou.'
   },
   {
-    id: 'visning', icon: '🔑', level: 'B1', title: 'Prohlídka bytu', no: 'På visning',
+    id: 'visning', icon: '🔑', level: 'B1', week: 16, title: 'Prohlídka bytu', no: 'På visning',
     setting: 'Anna a Tomáš si v Trondheimu prohlížejí byt k pronájmu.',
     lines: [
       ['Ingrid', 'Hei, kom inn! Leiligheten er på seksti kvadratmeter, med to soverom.', 'Ahoj, pojďte dál! Byt má šedesát metrů čtverečních a dvě ložnice.'],
@@ -168,7 +168,7 @@ DIALOGS.push(
     note: 'Na prohlídku (visning) chodí v Norsku hodně lidí najednou, takže reference od předchozího pronajímatele hodně pomůže. Inzeráty se hledají hlavně na finn.no.'
   },
   {
-    id: 'fastlegen', icon: '🩺', level: 'B1', title: 'U praktické lékařky', no: 'Hos fastlegen',
+    id: 'fastlegen', icon: '🩺', level: 'B1', week: 17, title: 'U praktické lékařky', no: 'Hos fastlegen',
     setting: 'Tomáš už pár týdnů špatně spí a jde ke své lékařce.',
     lines: [
       ['Legen', 'Hei, Tomáš. Hva kan jeg hjelpe deg med i dag?', 'Ahoj, Tomáši. S čím ti dnes můžu pomoct?'],
@@ -193,7 +193,7 @@ DIALOGS.push(
     note: 'Norští lékaři jsou s léky opatrní. Často nejdřív doporučí pohyb, spánkový režim a „vente og se“, tedy počkat a uvidět.'
   },
   {
-    id: 'middag', icon: '🍷', level: 'B2', title: 'Debata u večeře', no: 'Diskusjon rundt middagsbordet',
+    id: 'middag', icon: '🍷', level: 'B2', week: 23, title: 'Debata u večeře', no: 'Diskusjon rundt middagsbordet',
     setting: 'Anna je na večeři u norských přátel. Řeč přijde na elektroauta a ropu.',
     lines: [
       ['Erik', 'Har dere sett at nesten alle nye biler som selges i Norge nå er elbiler?', 'Viděli jste, že skoro všechna nová auta, co se v Norsku prodají, jsou teď elektroauta?'],
@@ -216,7 +216,7 @@ DIALOGS.push(
     note: 'Norové debatují rádi, ale věcně a klidně. Užitečné obraty: Der setter du fingeren på…, Godt poeng, Jeg ser det annerledes, Enig i det, men… Hádka u stolu se nenosí.'
   },
   {
-    id: 'lonn', icon: '💰', level: 'B2', title: 'Vyjednávání o platu', no: 'Lønnssamtale',
+    id: 'lonn', icon: '💰', level: 'B2', week: 21, title: 'Vyjednávání o platu', no: 'Lønnssamtale',
     setting: 'Anna je v práci rok a jde za vedoucím vyjednat vyšší plat.',
     lines: [
       ['Anna', 'Takk for at du tok deg tid. Jeg ville gjerne snakke om lønnen min.', 'Díky, že sis udělal čas. Chtěla bych mluvit o svém platu.'],
@@ -240,7 +240,7 @@ DIALOGS.push(
     note: 'V Norsku se platy většinou upravují jednou ročně (lønnsoppgjør), často přes odbory. Pomáhají data: SSB zveřejňuje průměrné platy podle profesí.'
   },
   {
-    id: 'nabokonflikt', icon: '🐕', level: 'B2', title: 'Spor se sousedem', no: 'En vanskelig nabosamtale',
+    id: 'nabokonflikt', icon: '🐕', level: 'B2', week: 24, title: 'Spor se sousedem', no: 'En vanskelig nabosamtale',
     setting: 'Soused Geir přijde říct, že pes Anny a Tomáše štěká, když jsou v práci.',
     lines: [
       ['Geir', 'Unnskyld at jeg forstyrrer. Har du et øyeblikk?', 'Promiň, že ruším. Máš chvilku?'],

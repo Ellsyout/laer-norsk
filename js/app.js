@@ -135,7 +135,9 @@ const ACH = [
   { id: 'listen', icon: '👂', name: 'Dobré ucho', desc: 'Poslech 8/8', test: () => S.flags.listenPerfect },
   { id: 'goat', icon: '🐐', name: 'Ochránkyně kozlů', desc: 'Zachraň 5 kozlů před trollem', test: () => (S.flags.goats || 0) >= 5 },
   { id: 'test1', icon: '📝', name: 'První zkouška', desc: 'Splň test prvního týdne', test: () => Object.values(S.tests).some(v => v >= 80) },
-  { id: 'testAll', icon: '🎓', name: 'Připravená na Norsko', desc: 'Splň všech 12 testů', test: () => PLAN.every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'testAll', icon: '🎓', name: 'Připravená na Norsko', desc: 'Splň testy týdnů 1–12', test: () => PLAN.slice(0, 12).every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'planB1', icon: '🧭', name: 'Na cestě k B1', desc: 'Splň testy týdnů 1–20', test: () => PLAN.slice(0, 20).every((w, i) => (S.tests[i] || 0) >= 80) },
+  { id: 'planAll', icon: '🏔️', name: 'Celý plán zdolán', desc: 'Splň testy všech týdnů plánu', test: () => PLAN.every((w, i) => (S.tests[i] || 0) >= 80) },
   { id: 'dialog5', icon: '🎭', name: 'Konverzační typ', desc: 'Dokonči 5 dialogů', test: () => Object.keys(S.dialogs).length >= 5 },
   { id: 'tf', icon: '⚖️', name: 'Detektor lží', desc: 'Pravda, nebo lež: 20+ bodů', test: () => (S.best.tf || 0) >= 20 },
   { id: 'read1', icon: '📖', name: 'Čtenářka', desc: 'Přečti první text', test: () => Object.keys(S.reads).length >= 1 },
@@ -398,7 +400,7 @@ function renderHome() {
     </div>
     <div class="card actions">
       <a class="btn primary" href="#topic/${next.id}">▶️ Pokračovat: ${next.icon} ${esc(next.name)}</a>
-      <a class="btn" href="#plan">🗓️ Plán na 12 týdnů – teď týden ${wk + 1}: ${esc(PLAN[wk][0])}</a>
+      <a class="btn" href="#plan">🗓️ Plán na ${PLAN.length} týdnů – teď týden ${wk + 1}: ${esc(PLAN[wk][0])}</a>
       <a class="btn aur" href="#flash">🃏 Opakování kartiček ${due ? `(${due} čeká)` : ''}</a>
       <a class="btn" href="#blitz">⚡ Bleskovka – 60 sekund</a>
       ${window.cloud && window.cloud.configured && !window.cloud.user ? '<a class="btn aur" href="#profile">☁️ Přihlas se – postup se zálohuje</a>' : ''}
@@ -1155,7 +1157,7 @@ function renderTest(nStr) {
   });
 }
 
-/* ---------- Plán na 12 týdnů ---------- */
+/* ---------- Týdenní plán ---------- */
 const PLAN = [
   ['Ahoj, Norsko!', ['hilsen', 'tall', 'laere'], 'Začni stránkou <a href="#pron">Výslovnost</a>. Nauč se pozdravit, poděkovat a počítat do dvaceti.'],
   ['Já a moje rodina', ['pronomen', 'familie', 'verb'], 'Přečti si gramatiku 1 a 3: členy a slovesa. Zkus o sobě říct 3 věty.'],
@@ -1168,22 +1170,39 @@ const PLAN = [
   ['Příroda a počasí', ['natur', 'natur2', 'vaer2', 'dyr', 'klaer'], 'Každé ráno řekni norsky, jaké je počasí. Norové o něm mluví pořád!'],
   ['Práce a peníze', ['jobb', 'yrker', 'tall2', 'kontor', 'verb3'], 'Gramatika 6: minulý čas. Řekni, co jsi včera dělala.'],
   ['Zdraví a telefon', ['kropp', 'helse', 'lege', 'teknologi', 'telefon'], 'Nacvič si telefonát: domluv si schůzku na zítra v pět.'],
-  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2', 'sosial'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky.']
+  ['Mluvím jako Nor', ['fritid', 'kjokken', 'butikk', 'fest', 'mening', 'folelser2', 'sosial'], 'Projdi <a href="#slang">Hovorově</a> a pusť si seriál na NRK s norskými titulky. Pak si zkus <a href="#zkouska/A2">závěrečný test A2</a>.'],
+  /* ---- A2+ ---- */
+  ['Všední den v Norsku', ['husarbeid', 'norskmat', 'kjop', 'skole'], 'Kapitoly gramatiky <a href="#grammar/modal">12. Způsobová slovesa</a> a <a href="#grammar/futur">13. Budoucí čas</a>. Popiš norsky, co musíš tento týden doma udělat.'],
+  ['Volný čas a výlety', ['sport', 'musikk', 'hytte', 'flyplass'], 'Kapitola <a href="#grammar/perfektum">14. Perfektum</a>: vyprávěj, kde jsi už byla a co jsi viděla („Jeg har vært…“). Přečti si pověst v <a href="#cteni">Čtení</a>.'],
+  /* ---- B1 ---- */
+  ['Práce a studium (B1)', ['b1_jobb', 'b1_jobbfraser', 'b1_utdanning'], 'Kapitola <a href="#grammar/som">23. Vztažné věty</a>. Napiš krátký motivační dopis a zahraj si dialog <a href="#dialog/intervju">Pracovní pohovor</a>.'],
+  ['Bydlení, úřady a peníze', ['b1_bolig', 'b1_samfunn', 'b1_okonomi'], 'Kapitola <a href="#grammar/passiv">24. Trpný rod</a> – uvidíš ho v každém inzerátu („Leies ut“). Přečti si text o chatě a dialog <a href="#dialog/visning">Prohlídka bytu</a>.'],
+  ['Zdraví, rodina a emoce', ['b1_helse', 'b1_familieliv', 'b1_psyke'], 'Kapitola <a href="#grammar/indirekte">25. Nepřímá řeč</a>: převyprávěj, co ti řekl lékař. Dialog <a href="#dialog/fastlegen">U praktické lékařky</a>.'],
+  ['Lidé, příroda a cesty', ['b1_folk', 'b1_natur', 'b1_reise'], 'Kapitola <a href="#grammar/hypotetisk">26. Podmínky a „kdyby“</a>: co bys dělala, kdyby ti ujel poslední vlak?'],
+  ['Slovesa a popis B1', ['b1_verb', 'b1_adj', 'b1_media'], 'Kapitoly <a href="#grammar/partikkelverb">27. Frázová slovesa</a> a <a href="#grammar/partisipp">29. Příčestí</a>. Přečti si jeden článek na NRK a vypiš si 10 nových slov do <a href="#moje">Mých slovíček</a>.'],
+  ['Diskutuj a řeš situace', ['b1_mening', 'b1_situasjon', 'b1_bind'], 'Kapitola <a href="#grammar/sverb">28. synes × tror × mener</a>. Na konci týdne zkus <a href="#zkouska/B1">závěrečný test B1</a>.'],
+  /* ---- B2 ---- */
+  ['Společnost a politika (B2)', ['b2_politikk', 'b2_jus', 'b2_arbeidsliv'], 'Kapitola <a href="#grammar/orddannelse">30. Tvoření slov</a> – rozlušti dlouhá slova jako „trepartssamarbeid“. Dialog <a href="#dialog/lonn">Vyjednávání o platu</a>.'],
+  ['Svět kolem nás', ['b2_miljo', 'b2_teknologi', 'b2_helse'], 'Přečti si pokročilé texty o ropném fondu a práci z domova. Napiš 150 slov: „Bør Norge slutte å lete etter olje?“'],
+  ['Kultura a abstraktní myšlení', ['b2_kultur', 'b2_abstrakt', 'b2_verb', 'b2_adj'], 'Text o Jantelovu v <a href="#cteni">Čtení</a> a dialog <a href="#dialog/middag">Debata u večeře</a>. Shrň norsky jeho hlavní myšlenku.'],
+  ['Mluvím jako rodilá mluvčí', ['b2_idiom', 'b2_argument', 'b2_samtale'], 'Kapitoly <a href="#grammar/smaord">31. Částice jo, da, vel, nok</a> a <a href="#grammar/stil">32. Styl</a>. Dialog <a href="#dialog/nabokonflikt">Spor se sousedem</a> a na závěr <a href="#zkouska/B2">závěrečný test B2</a>. 🎓']
 ];
+const PLAN_PHASES = [[0, 'A1–A2', 'Základy: od nuly k domluvě'], [12, 'A2+', 'Upevnění základů'], [14, 'B1', 'Mírně pokročilí'], [20, 'B2', 'Pokročilí']];
 const weekProgress = w => Math.round(w[1].reduce((s, id) => s + topicProgress(topicById[id]), 0) / w[1].length);
 const weekPassed = i => (S.tests[i] || 0) >= 80;
 const currentWeek = () => { const i = PLAN.findIndex((w, k) => !weekPassed(k)); return i < 0 ? PLAN.length - 1 : i; };
 function renderPlan() {
   const cur = currentWeek();
   app.innerHTML = `
-    <div class="page-head"><div class="emoji">🗓️</div><div><h1>Plán na 12 týdnů</h1><p class="muted">Od nuly k tomu, že se v Norsku domluvíš (úroveň A2). Stačí 20–30 minut denně.</p></div></div>
+    <div class="page-head"><div class="emoji">🗓️</div><div><h1>Plán na ${PLAN.length} týdnů</h1><p class="muted">Od nuly přes A2 a B1 až k úrovni B2. Prvních 12 týdnů tě dovede k běžné domluvě, další týdny k plynulé norštině. Stačí 20–30 minut denně.</p></div></div>
     <div class="card info"><p>💡 <b>Jak na to:</b> každý týden projdi jeho lekce, poslechni si slovíčka a procvičuj kartičky,
     a nakonec splň <b>test týdne</b> (aspoň 80 %) – pak se odemkne další týden. Opakování kartiček dělej <b>každý den</b> – to je tajemství, proč si slova zapamatuješ.
     A mluv nahlas, i když tě nikdo neslyší!</p></div>
     <div class="plan">${PLAN.map((w, i) => {
       const p = weekProgress(w), done = weekPassed(i);
       const dlg = DIALOGS.filter(d => d.week === i + 1);
-      return `<div class="card plan-week ${i === cur ? 'current' : ''} ${done ? 'done' : ''}">
+      const ph = PLAN_PHASES.find(x => x[0] === i);
+      return `${ph ? `<h2 class="level-title"><span class="lvl">${ph[1]}</span> ${ph[2]}</h2>` : ''}<div class="card plan-week ${i === cur ? 'current' : ''} ${done ? 'done' : ''}">
         <div class="plan-num">${done ? '✓' : i + 1}</div>
         <div class="plan-body"><h3>Týden ${i + 1}: ${w[0]} ${i === cur ? '<span class="now">teď</span>' : ''}</h3>
           <div class="row">${w[1].map(id => { const t = topicById[id]; return `<a class="btn small" href="#topic/${id}">${t.icon} ${esc(t.name)} <small>${topicProgress(t)} %</small></a>`; }).join('')}</div>
