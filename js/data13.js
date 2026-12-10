@@ -116,7 +116,7 @@ TEXTS.push(
 
 DIALOGS.push(
   {
-    id: 'trikken', icon: '🚋', week: 8, title: 'V tramvaji', no: 'På trikken',
+    id: 'trikken', icon: '🚋', week: 20, title: 'V tramvaji', no: 'På trikken',
     setting: 'Anna jede v Oslu tramvají a nastoupí revizor.',
     lines: [
       ['Kontrollør', 'Hei, billettkontroll. Kan jeg få se billetten din?', 'Dobrý den, kontrola jízdenek. Můžu vidět vaši jízdenku?'],
@@ -138,7 +138,7 @@ DIALOGS.push(
     note: 'V Oslu se jízdenky kupují hlavně v aplikaci Ruter. Pokuta za jízdu načerno je vysoká, tak raději zkontroluj, jestli jízdenka ještě platí.'
   },
   {
-    id: 'ulykke', icon: '🚨', week: 11, title: 'Nehoda na kole', no: 'En sykkelulykke',
+    id: 'ulykke', icon: '🚨', week: 22, title: 'Nehoda na kole', no: 'En sykkelulykke',
     setting: 'Anna vidí, jak spadl cyklista, a volá záchranku (113).',
     lines: [
       ['Operatør', 'AMK, hva har skjedd?', 'Zdravotnická záchranná služba, co se stalo?'],
@@ -162,7 +162,7 @@ DIALOGS.push(
     note: 'Tísňová čísla v Norsku: 110 hasiči, 112 policie, 113 záchranka. Evropské číslo 112 funguje taky. AMK je dispečink záchranné služby.'
   },
   {
-    id: 'julaften', icon: '🎄', week: 12, title: 'Štědrý večer', no: 'Julaften hos familien',
+    id: 'julaften', icon: '🎄', week: 23, title: 'Štědrý večer', no: 'Julaften hos familien',
     setting: 'Anna je poprvé na Vánoce u Larsovy rodiny. Larsova máma Berit jí vysvětluje zvyky.',
     lines: [
       ['Berit', 'God jul, Anna! Så hyggelig at du kunne komme.', 'Veselé Vánoce, Anno! Moc mě těší, že jsi mohla přijít.'],
@@ -185,7 +185,7 @@ DIALOGS.push(
     note: '„Sju slag“ – sedm druhů cukroví – je stará norská tradice. Typické jsou pepperkaker, krumkaker, sandkaker nebo berlinerkranser.'
   },
   {
-    id: 'date', icon: '💘', week: 14, title: 'První rande', no: 'Første date',
+    id: 'date', icon: '💘', week: 23, title: 'První rande', no: 'Første date',
     setting: 'Tomáš je na prvním rande s Ingrid, se kterou se seznámil v aplikaci.',
     lines: [
       ['Tomáš', 'Hei! Du må være Ingrid. Du ser ut akkurat som på bildet.', 'Ahoj! Ty musíš být Ingrid. Vypadáš přesně jako na fotce.'],
@@ -207,7 +207,7 @@ DIALOGS.push(
     note: '„Å spleise“ (složit se) je v Norsku na rande úplně běžné a nikdo se neurazí. Kdo nabízí „Jeg spanderer“, zve druhého.'
   },
   {
-    id: 'rorlegger', icon: '🔧', level: 'B1', week: 16, title: 'Instalatér v bytě', no: 'Rørleggeren kommer',
+    id: 'rorlegger', icon: '🔧', level: 'B1', week: 27, title: 'Instalatér v bytě', no: 'Rørleggeren kommer',
     setting: 'Kvůli úniku vody přišel do Annina bytu instalatér Geir.',
     lines: [
       ['Geir', 'Hei, Geir fra rørleggerfirmaet. Jeg skjønner at det lekker?', 'Dobrý den, Geir z instalatérské firmy. Prý vám tu teče?'],
@@ -232,7 +232,7 @@ DIALOGS.push(
     note: 'V bytovém družstvu (borettslag) hradí opravy společných rozvodů obvykle družstvo, opravy uvnitř bytu většinou majitel. Vždycky se zeptej „styret“ – výboru družstva.'
   },
   {
-    id: 'vikingmuseum', icon: '⚔️', level: 'B2', week: 23, title: 'V muzeu Vikingů', no: 'På vikingmuseet',
+    id: 'vikingmuseum', icon: '⚔️', level: 'B2', week: 44, title: 'V muzeu Vikingů', no: 'På vikingmuseet',
     setting: 'Anna a Lars si prohlížejí vikingskou loď. Lars má o Vikinzích vlastní názor.',
     lines: [
       ['Anna', 'Wow, skipet er jo enormt! Og over tusen år gammelt?', 'Páni, ta loď je obrovská! A je přes tisíc let stará?'],
