@@ -107,12 +107,21 @@ function currentStreak() {
 }
 
 /* ---------- Úrovně a odznaky ---------- */
-const LEVELS = [[0, 'Turist', '🧳'], [100, 'Backpacker', '🎒'], [250, 'Fjordvandrer', '🥾'], [500, 'Hyttekos', '🏡'],
-  [900, 'Skiløper', '⛷️'], [1400, 'Trollknuser', '🪓'], [2000, 'Viking', '⚔️'], [3000, 'Nordlysjeger', '🌌'], [5000, 'Ekte nordmann', '👑']];
+const LEVELS = [[0, 'Turist', '🧳', 'turistka'], [100, 'Backpacker', '🎒', 'baťůžkářka'], [250, 'Fjordvandrer', '🥾', 'poutnice po fjordech'], [500, 'Hyttekos', '🏡', 'pohoda na chatě'],
+  [900, 'Skiløper', '⛷️', 'lyžařka'], [1400, 'Trollknuser', '🪓', 'přemožitelka trollů'], [2000, 'Viking', '⚔️', 'vikingská bojovnice'], [3000, 'Nordlysjeger', '🌌', 'lovkyně polární záře'], [5000, 'Ekte nordmann', '👑', 'pravá Norka'],
+  [7500, 'Fjellgeit', '🐐', 'horská koza – vyleze všude'], [10000, 'Polfarer', '🧭', 'polárnice'], [13000, 'Fyrvokter', '🗼', 'strážkyně majáku'], [16500, 'Skald', '📜', 'skaldka – vikingská pěvkyně'],
+  [20000, 'Fossegrim', '🎻', 'houslista z vodopádu'], [25000, 'Valkyrje', '🛡️', 'valkýra'], [31000, 'Jotne', '🏔️', 'obryně z hor'], [38000, 'Midnattssol', '☀️', 'půlnoční slunce'],
+  [46000, 'Isbjørn', '🐻‍❄️', 'lední medvědice'], [55000, 'Norne', '🧵', 'sudička, která přede osud'], [65000, 'Draumkvedet', '🌙', 'snová píseň'], [77000, 'Yggdrasil', '🌳', 'strom světa'],
+  [90000, 'Allvitende', '🔮', 'vševědoucí'], [105000, 'Norsk legende', '🌟', 'norská legenda'], [125000, 'Udødelig', '♾️', 'nesmrtelná']];
 function levelInfo(xp) {
   let i = 0; while (i < LEVELS.length - 1 && xp >= LEVELS[i + 1][0]) i++;
   const c = LEVELS[i], n = LEVELS[i + 1];
-  return { i, name: c[1], icon: c[2], next: n ? n[0] : null, nextName: n ? n[1] : null, pct: n ? (xp - c[0]) / (n[0] - c[0]) * 100 : 100 };
+  return { i, name: c[1], icon: c[2], cz: c[3], next: n ? n[0] : null, nextName: n ? n[1] : null, nextIcon: n ? n[2] : null, pct: n ? (xp - c[0]) / (n[0] - c[0]) * 100 : 100 };
+}
+function levelLadder() {
+  const L = levelInfo(S.xp);
+  return `<div class="ladder">${LEVELS.map(([xp, name, icon, cz], i) => `<div class="rung ${i < L.i ? 'got' : i === L.i ? 'cur' : ''}">
+    <span class="ri">${icon}</span><div><b>${name}</b><small>${cz}</small></div><span class="rx">${i <= L.i ? '✓' : xp.toLocaleString('cs') + ' XP'}</span></div>`).join('')}</div>`;
 }
 
 const ACH = [
@@ -121,11 +130,23 @@ const ACH = [
   { id: 'w50', icon: '📘', name: '50 slovíček', desc: 'Uč se 50 slov', test: () => known() >= 50 },
   { id: 'w150', icon: '📚', name: '150 slovíček', desc: 'Uč se 150 slov', test: () => known() >= 150 },
   { id: 'w300', icon: '🎓', name: 'Slovník v hlavě', desc: 'Uč se 300 slov', test: () => known() >= 300 },
+  { id: 'w600', icon: '📖', name: '600 slovíček', desc: 'Uč se 600 slov', test: () => known() >= 600 },
+  { id: 'w1000', icon: '🗂️', name: 'Tisícovka', desc: 'Uč se 1000 slov', test: () => known() >= 1000 },
+  { id: 'w2000', icon: '🏛️', name: 'Chodící slovník', desc: 'Uč se 2000 slov', test: () => known() >= 2000 },
+  { id: 'w3000', icon: '🌌', name: 'Celý vesmír slov', desc: 'Uč se 3000 slov', test: () => known() >= 3000 },
   { id: 's3', icon: '🔥', name: 'Rozjetá', desc: '3 dny v řadě', test: () => currentStreak() >= 3 },
   { id: 's7', icon: '🌟', name: 'Týden v kuse', desc: '7 dní v řadě', test: () => currentStreak() >= 7 },
   { id: 's30', icon: '🏆', name: 'Měsíc norštiny', desc: '30 dní v řadě', test: () => currentStreak() >= 30 },
+  { id: 's60', icon: '🌋', name: 'Nezastavitelná', desc: '60 dní v řadě', test: () => currentStreak() >= 60 },
+  { id: 's100', icon: '💯', name: 'Stovka', desc: '100 dní v řadě', test: () => currentStreak() >= 100 },
+  { id: 's365', icon: '🎆', name: 'Celý rok', desc: '365 dní v řadě', test: () => currentStreak() >= 365 },
   { id: 'x500', icon: '💎', name: '500 XP', desc: 'Nasbírej 500 XP', test: () => S.xp >= 500 },
   { id: 'x2000', icon: '⚔️', name: 'Viking', desc: 'Nasbírej 2000 XP', test: () => S.xp >= 2000 },
+  { id: 'x5000', icon: '👑', name: 'Ekte nordmann', desc: 'Nasbírej 5000 XP', test: () => S.xp >= 5000 },
+  { id: 'x10k', icon: '🧭', name: 'Polárnice', desc: 'Nasbírej 10 000 XP', test: () => S.xp >= 10000 },
+  { id: 'x25k', icon: '🛡️', name: 'Valkýra', desc: 'Nasbírej 25 000 XP', test: () => S.xp >= 25000 },
+  { id: 'x50k', icon: '🧵', name: 'Sudička', desc: 'Nasbírej 50 000 XP', test: () => S.xp >= 50000 },
+  { id: 'x100k', icon: '🌟', name: 'Legenda', desc: 'Nasbírej 100 000 XP', test: () => S.xp >= 100000 },
   { id: 'perfect', icon: '🎯', name: 'Bez chyby', desc: 'Kvíz 10/10', test: () => S.flags.perfect },
   { id: 'speed', icon: '⚡', name: 'Bleskurychlá', desc: 'Spojovačka pod 25 s', test: () => S.best.match && S.best.match < 25 },
   { id: 'blitz', icon: '🌩️', name: 'Bouřka', desc: 'Bleskovka: 15+ bodů', test: () => S.best.blitz >= 15 },
@@ -383,9 +404,9 @@ function renderHome() {
   </section>
 
   <section class="stats-row">
-    <div class="card stat"><div class="big">${L.icon}</div><b>${L.name}</b>
+    <a class="card stat" href="#profile" style="color:inherit;text-decoration:none"><div class="big">${L.icon}</div><b>${L.name}</b><br><small class="muted">${L.cz} · úroveň ${L.i + 1} z ${LEVELS.length}</small>
       <div class="bar"><i style="width:${L.pct}%"></i></div>
-      <small>${S.xp} XP${L.next ? ` · další: ${L.nextName} (${L.next})` : ' · maximum!'}</small></div>
+      <small>${S.xp} XP${L.next ? ` · další: ${L.nextIcon} ${L.nextName} za ${L.next - S.xp} XP` : ' · maximum! 🏆'}</small></a>
     <div class="card stat"><div class="big">🔥 ${currentStreak()}</div><b>dní v řadě</b><br><small>Uč se každý den a oheň neuhasne.</small></div>
     <div class="card stat"><div class="ring" style="--p:${goalPct}"><b>${todayXp}/${S.goal}</b></div><b>Denní cíl</b><br><small>${goalPct >= 100 ? 'Splněno! 🎉' : 'XP dnes'}</small></div>
     <div class="card stat"><div class="big">📖 ${known()}</div><b>naučených slov</b><br><small>z ${ALL.length} slovíček a frází</small></div>
@@ -2136,6 +2157,8 @@ function renderProfile() {
   app.innerHTML = `
     <div class="page-head"><div class="emoji">${L.icon}</div><div><h1>${L.name}</h1><p class="muted">${S.xp} XP · 🔥 ${currentStreak()} dní · spojovačka: ${S.best.match ? S.best.match.toFixed(1) + ' s' : '—'} · bleskovka: ${S.best.blitz}</p></div></div>
     <div class="card" id="account" style="margin-bottom:14px"></div>
+    <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">🪜 Cesta úrovní (${L.i + 1} / ${LEVELS.length})</h3>
+      <p class="muted" style="margin-top:-4px">${L.next ? `Do další úrovně ${L.nextIcon} <b>${L.nextName}</b> ti chybí ${L.next - S.xp} XP.` : 'Máš nejvyšší úroveň. Klobouk dolů! 🎩'}</p>${levelLadder()}</div>
     <div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">📅 Posledních 7 dní</h3>${weekChart()}</div>
     <div class="grid2" style="margin-top:0">
       <div class="card"><h3>📊 Jak umíš slovíčka</h3>
